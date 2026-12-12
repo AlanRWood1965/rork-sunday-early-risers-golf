@@ -87,16 +87,12 @@ function Leaderboard() {
   // Plain YYYY-MM-DD string comparison against today's date in Europe/London.
   // No Date objects are parsed from the settings values, so timezones can't shift them.
   const today = londonTodayISO();
-  const year = settings ? settings.season_start.slice(0, 4) : '2027';
+  // Competition year comes from season_end (e.g. 2026-12-05 → 2027-09-30 reads "Eclectic 2027").
+  const year = settings ? settings.season_end.slice(0, 4) : '2027';
   const seasonOpen = !!settings && isBetweenISO(today, settings.season_start, settings.season_end);
   const seasonOver = !!settings && today > settings.season_end;
   const seasonNotStarted = !!settings && today < settings.season_start;
   const settingsError = settingsQuery.error?.message ?? null;
-  if (__DEV__) {
-    console.log(
-      `eclectic_season today=${today} start=${settings?.season_start ?? '—'} end=${settings?.season_end ?? '—'} open=${seasonOpen} error=${settingsError ?? 'none'}`
-    );
-  }
   const rows = useMemo(() => board.data ?? [], [board.data]);
 
   const tap = () => {
@@ -142,17 +138,6 @@ function Leaderboard() {
           {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Net, lowest first
         </Text>
 
-        {/* TEMP DEBUG — remove once the season dates are confirmed loading:
-            shows exactly what the settings query returned, today's London date,
-            and any error, so a failed query is visible instead of hiding the button. */}
-        <View style={styles.debugBox} testID="eclectic-season-debug">
-          <Text style={styles.debugTitle}>DEBUG · season dates (temporary)</Text>
-          <Text style={styles.debugText}>season_start: {settings?.season_start ?? '—'}</Text>
-          <Text style={styles.debugText}>season_end: {settings?.season_end ?? '—'}</Text>
-          <Text style={styles.debugText}>today (Europe/London): {today}</Text>
-          <Text style={styles.debugText}>settings query: {settingsQuery.isLoading ? 'loading…' : settingsError ? `error — ${settingsError}` : settings ? 'loaded' : 'no data'}</Text>
-          <Text style={styles.debugText}>season open: {seasonOpen ? 'yes' : 'no'}</Text>
-        </View>
 
         {/* Season action: depends only on today's date vs eclectic_settings,
             never on whether the leaderboard has rows. Sits directly under the title. */}
@@ -391,16 +376,6 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   closedText: { color: Colors.goldLight, fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  debugBox: {
-    marginTop: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.error,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    padding: 12,
-  },
-  debugTitle: { color: Colors.error, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginBottom: 6 },
-  debugText: { color: Colors.white, fontSize: 14, fontFamily: 'monospace', lineHeight: 20 },
   errorBox: {
     marginTop: 20,
     borderRadius: 14,
