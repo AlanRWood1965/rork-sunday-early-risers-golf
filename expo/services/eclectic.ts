@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
-import { normaliseAllowance } from '@/utils/eclectic';
+import { normaliseAllowance, toDateOnly } from '@/utils/eclectic';
 
 export interface CourseHole {
   hole: number;
@@ -104,33 +104,71 @@ export const voidRound = (roundId: string, reason: string) =>
 // ---- Course + season ----
 // Read from the database on every load. Nothing is persisted on the device, so
 // season_start / season_end always reflect eclectic_settings as it currently stands.
+// Settings are fetched on their own (fetchEclecticSettings), separately from
+// course_holes, so a failure reading the course can never hide the season dates
+// (or the "Enter a round" button) on the leaderboard.
+
+export async function fetchEclecticSettings(): Promise<EclecticSettings> {
+  const { data, error } = await supabase
+    .from('eclectic_settings')
+    .select('season_start, season_end, allowance_pct')
+    .limit(1);
+  if (error) fail(error);
+  const row = (data ?? [])[0] as
+    | { season_start: string; season_end: string; allowance_pct: number }
+    | undefined;
+  if (!row) {
+    throw new EclecticError('eclectic_settings returned no rows. Add the season row in Supabase.');
+  }
+  const seasonStart = toDateOnly(row.season_start);
+  const seasonEnd = toDateOnly(row.season_end);
+  if (!seasonStart || !seasonEnd) {
+    throw new EclecticError(
+      `eclectic_settings dates are not YYYY-MM-DD (season_start=${String(row.season_start)}, season_end=${String(row.season_end)}).`
+    );
+  }
+  return {
+    season_start: seasonStart,
+    season_end: seasonEnd,
+    allowance_pct: normaliseAllowance(row.allowance_pct),
+  };
+}
 
 async function fetchConfig(): Promise<EclecticConfig> {
-  const [holesRes, settingsRes] = await Promise.all([
+  const [holesRes, settingsRes] = await Promise.allSettled([
     supabase.from('course_holes').select('hole, par, stroke_index').order('hole'),
-    supabase.from('eclectic_settings').select('season_start, season_end, allowance_pct').limit(1).maybeSingle(),
+    fetchEclecticSettings(),
   ]);
-  if (holesRes.error) fail(holesRes.error);
-  if (settingsRes.error) fail(settingsRes.error);
-  if (!settingsRes.data) throw new EclecticError('The season settings are missing.');
+  if (settingsRes.status === 'rejected') throw settingsRes.reason;
+  if (holesRes.status === 'rejected') fail(holesRes.reason as { message?: string });
+  if (holesRes.value.error) fail(holesRes.value.error);
   return {
-    holes: (holesRes.data ?? []) as CourseHole[],
-    settings: {
-      season_start: String(settingsRes.data.season_start).slice(0, 10),
-      season_end: String(settingsRes.data.season_end).slice(0, 10),
-      allowance_pct: normaliseAllowance(settingsRes.data.allowance_pct as number),
-    },
+    holes: (holesRes.value.data ?? []) as CourseHole[],
+    settings: settingsRes.value,
   };
 }
 
 export const eclecticKeys = {
   config: ['eclectic', 'config'] as const,
+  settings: ['eclectic', 'settings'] as const,
   leaderboard: ['eclectic', 'leaderboard'] as const,
   card: (id: string) => ['eclectic', 'card', id] as const,
   rounds: (id: string) => ['eclectic', 'rounds', id] as const,
   lastHandicap: ['eclectic', 'lastHandicap'] as const,
   all: ['eclectic'] as const,
 };
+
+/** Season settings on their own — always refetched on mount, never cached across restarts. */
+export function useEclecticSettings(enabled = true) {
+  return useQuery({
+    queryKey: eclecticKeys.settings,
+    queryFn: fetchEclecticSettings,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: true,
+    enabled,
+  });
+}
 
 export function useEclecticConfig(enabled = true) {
   return useQuery({

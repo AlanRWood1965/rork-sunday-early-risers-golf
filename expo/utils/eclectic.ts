@@ -54,6 +54,39 @@ export function todayISO(): string {
   return toISODate(new Date());
 }
 
+/** Normalise anything date-like ("2027-04-01", "2027-04-01T00:00:00+00:00") to plain YYYY-MM-DD. */
+export function toDateOnly(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const m = String(value).match(/^(\d{4}-\d{2}-\d{2})/);
+  return m ? m[1] : null;
+}
+
+/**
+ * Today in Europe/London as a plain YYYY-MM-DD string.
+ * Computed from the UTC instant plus London's offset (GMT in winter,
+ * BST = UTC+1 from the last Sunday of March to the last Sunday of October),
+ * so it never depends on the device timezone or on Date parsing of the result.
+ */
+export function londonTodayISO(now: Date = new Date()): string {
+  const utc = now.getTime();
+  const year = now.getUTCFullYear();
+  const lastSunday = (monthIndex: number) => {
+    const d = new Date(Date.UTC(year, monthIndex + 1, 0));
+    d.setUTCDate(d.getUTCDate() - d.getUTCDay());
+    return d.getTime();
+  };
+  const bstStart = lastSunday(2) + 60 * 60 * 1000; // 01:00 UTC, last Sunday in March
+  const bstEnd = lastSunday(9) + 60 * 60 * 1000; // 01:00 UTC, last Sunday in October
+  const offsetMs = utc >= bstStart && utc < bstEnd ? 60 * 60 * 1000 : 0;
+  const london = new Date(utc + offsetMs);
+  return `${london.getUTCFullYear()}-${pad(london.getUTCMonth() + 1)}-${pad(london.getUTCDate())}`;
+}
+
+/** Inclusive string comparison of YYYY-MM-DD dates: start <= today <= end. */
+export function isBetweenISO(today: string, start: string, end: string): boolean {
+  return today >= start && today <= end;
+}
+
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_LONG = [
   'January', 'February', 'March', 'April', 'May', 'June',

@@ -18,9 +18,9 @@ import SignIn from '@/components/eclectic/SignIn';
 import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
-import { LeaderboardRow, useEclecticConfig, useLeaderboard } from '@/services/eclectic';
+import { LeaderboardRow, useEclecticSettings, useLeaderboard } from '@/services/eclectic';
 import { confirmAsync } from '@/utils/dialogs';
-import { formatLongDate, formatSeasonRange, formatToPar, todayISO } from '@/utils/eclectic';
+import { formatLongDate, formatSeasonRange, formatToPar, isBetweenISO, londonTodayISO } from '@/utils/eclectic';
 
 function placeLabel(rows: LeaderboardRow[], i: number): string {
   const p = rows[i].place;
@@ -61,7 +61,7 @@ function Leaderboard() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { userId, isAdmin, signOut } = useEclecticAuth();
-  const config = useEclecticConfig();
+  const settingsQuery = useEclecticSettings();
   const board = useLeaderboard();
   const flash = useEclecticFlash();
   const [draft, setDraft] = useState<EclecticDraft | null>(null);
@@ -71,7 +71,7 @@ function Leaderboard() {
       loadDraft().then((d) => setDraft(d && d.userId === userId ? d : null));
       // Tabs stay mounted, so refetch on every focus: season dates must reflect
       // eclectic_settings as it currently stands, and the board must be fresh.
-      config.refetch();
+      settingsQuery.refetch();
       board.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId])
@@ -83,12 +83,20 @@ function Leaderboard() {
     return () => clearTimeout(t);
   }, [flash.message, flash.clear]);
 
-  const settings = config.data?.settings;
-  const today = todayISO();
+  const settings = settingsQuery.data;
+  // Plain YYYY-MM-DD string comparison against today's date in Europe/London.
+  // No Date objects are parsed from the settings values, so timezones can't shift them.
+  const today = londonTodayISO();
   const year = settings ? settings.season_start.slice(0, 4) : '2027';
-  const seasonOpen = !!settings && today >= settings.season_start && today <= settings.season_end;
+  const seasonOpen = !!settings && isBetweenISO(today, settings.season_start, settings.season_end);
   const seasonOver = !!settings && today > settings.season_end;
   const seasonNotStarted = !!settings && today < settings.season_start;
+  const settingsError = settingsQuery.error?.message ?? null;
+  if (__DEV__) {
+    console.log(
+      `eclectic_season today=${today} start=${settings?.season_start ?? '—'} end=${settings?.season_end ?? '—'} open=${seasonOpen} error=${settingsError ?? 'none'}`
+    );
+  }
   const rows = useMemo(() => board.data ?? [], [board.data]);
 
   const tap = () => {
@@ -134,6 +142,18 @@ function Leaderboard() {
           {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Net, lowest first
         </Text>
 
+        {/* TEMP DEBUG — remove once the season dates are confirmed loading:
+            shows exactly what the settings query returned, today's London date,
+            and any error, so a failed query is visible instead of hiding the button. */}
+        <View style={styles.debugBox} testID="eclectic-season-debug">
+          <Text style={styles.debugTitle}>DEBUG · season dates (temporary)</Text>
+          <Text style={styles.debugText}>season_start: {settings?.season_start ?? '—'}</Text>
+          <Text style={styles.debugText}>season_end: {settings?.season_end ?? '—'}</Text>
+          <Text style={styles.debugText}>today (Europe/London): {today}</Text>
+          <Text style={styles.debugText}>settings query: {settingsQuery.isLoading ? 'loading…' : settingsError ? `error — ${settingsError}` : settings ? 'loaded' : 'no data'}</Text>
+          <Text style={styles.debugText}>season open: {seasonOpen ? 'yes' : 'no'}</Text>
+        </View>
+
         {/* Season action: depends only on today's date vs eclectic_settings,
             never on whether the leaderboard has rows. Sits directly under the title. */}
         {seasonOpen ? (
@@ -156,6 +176,18 @@ function Leaderboard() {
         ) : seasonNotStarted && settings ? (
           <View style={styles.closedBox}>
             <Text style={styles.closedText}>Entries open {formatLongDate(settings.season_start)}</Text>
+          </View>
+        ) : settingsQuery.isError ? (
+          <View style={styles.errorBox} testID="eclectic-settings-error">
+            <Text style={styles.errorTitle}>Couldn't load the season dates</Text>
+            <Text style={styles.errorMsg}>{settingsError}</Text>
+            <TouchableOpacity style={styles.retryBtn} onPress={() => settingsQuery.refetch()}>
+              <Text style={styles.retryText}>Try again</Text>
+            </TouchableOpacity>
+          </View>
+        ) : settingsQuery.isLoading || !settings ? (
+          <View style={styles.closedBox}>
+            <Text style={styles.closedText}>Loading season dates…</Text>
           </View>
         ) : null}
       </LinearGradient>
@@ -296,7 +328,7 @@ function Leaderboard() {
             refreshing={board.isRefetching}
             onRefresh={() => {
               board.refetch();
-              config.refetch();
+              settingsQuery.refetch();
             }}
             tintColor={Colors.gold}
           />
@@ -359,6 +391,27 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   closedText: { color: Colors.goldLight, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  debugBox: {
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    padding: 12,
+  },
+  debugTitle: { color: Colors.error, fontSize: 12, fontWeight: '800', letterSpacing: 1, marginBottom: 6 },
+  debugText: { color: Colors.white, fontSize: 14, fontFamily: 'monospace', lineHeight: 20 },
+  errorBox: {
+    marginTop: 20,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.error,
+    backgroundColor: 'rgba(229,115,115,0.12)',
+    padding: 16,
+    gap: 8,
+  },
+  errorTitle: { color: '#ffb4b4', fontSize: 17, fontWeight: '800' },
+  errorMsg: { color: Colors.white, fontSize: 15, lineHeight: 21 },
   flash: {
     marginHorizontal: 16,
     marginTop: 12,

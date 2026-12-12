@@ -42,7 +42,7 @@ import {
   roundShots,
   selectableSundays,
   shotsOnHole,
-  todayISO,
+  londonTodayISO,
 } from '@/utils/eclectic';
 
 const SAVED_MESSAGE = 'Round saved. You can change it until midnight tonight.';
@@ -78,7 +78,7 @@ export default function EnterRoundScreen() {
   );
   const settings = config.data?.settings;
   const allowance = settings?.allowance_pct ?? 0.5;
-  const today = todayISO();
+  const today = londonTodayISO();
 
   const editingRound = useMemo(
     () => (editingId ? myRounds.data?.find((r) => r.round_id === editingId) ?? null : null),
