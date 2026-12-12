@@ -69,6 +69,11 @@ function Leaderboard() {
   useFocusEffect(
     useCallback(() => {
       loadDraft().then((d) => setDraft(d && d.userId === userId ? d : null));
+      // Tabs stay mounted, so refetch on every focus: season dates must reflect
+      // eclectic_settings as it currently stands, and the board must be fresh.
+      config.refetch();
+      board.refetch();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId])
   );
 
@@ -129,6 +134,8 @@ function Leaderboard() {
           {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Net, lowest first
         </Text>
 
+        {/* Season action: depends only on today's date vs eclectic_settings,
+            never on whether the leaderboard has rows. Sits directly under the title. */}
         {seasonOpen ? (
           <TouchableOpacity
             style={styles.enterBtn}
@@ -268,7 +275,8 @@ function Leaderboard() {
   ) : (
     <View style={styles.empty}>
       <Text style={styles.emptyTitle}>No rounds yet</Text>
-      {settings ? (
+      <Text style={styles.emptyText}>Be the first to post a score.</Text>
+      {seasonNotStarted && settings ? (
         <Text style={styles.emptyText}>The competition starts {formatLongDate(settings.season_start)}.</Text>
       ) : null}
     </View>
@@ -288,7 +296,7 @@ function Leaderboard() {
             refreshing={board.isRefetching}
             onRefresh={() => {
               board.refetch();
-              if (config.isError) config.refetch();
+              config.refetch();
             }}
             tintColor={Colors.gold}
           />
