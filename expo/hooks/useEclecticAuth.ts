@@ -81,7 +81,7 @@ export const [EclecticAuthProvider, useEclecticAuth] = createContextHook(() => {
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut().catch(() => {});
-    queryClient.removeQueries({ queryKey: ['eclectic'], predicate: (q) => q.queryKey[1] !== 'config' });
+    queryClient.removeQueries({ queryKey: ['eclectic'] });
   }, [queryClient]);
 
   return useMemo(

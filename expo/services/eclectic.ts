@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { normaliseAllowance } from '@/utils/eclectic';
@@ -102,34 +101,26 @@ export const deleteRound = (roundId: string) => rpc<unknown>('delete_round', { p
 export const voidRound = (roundId: string, reason: string) =>
   rpc<unknown>('void_round', { p_round_id: roundId, p_reason: reason });
 
-// ---- Course + season, cached after the first load ----
-
-const CONFIG_CACHE_KEY = 'eclectic_config_cache';
+// ---- Course + season ----
+// Read from the database on every load. Nothing is persisted on the device, so
+// season_start / season_end always reflect eclectic_settings as it currently stands.
 
 async function fetchConfig(): Promise<EclecticConfig> {
-  try {
-    const [holesRes, settingsRes] = await Promise.all([
-      supabase.from('course_holes').select('hole, par, stroke_index').order('hole'),
-      supabase.from('eclectic_settings').select('season_start, season_end, allowance_pct').limit(1).maybeSingle(),
-    ]);
-    if (holesRes.error) fail(holesRes.error);
-    if (settingsRes.error) fail(settingsRes.error);
-    if (!settingsRes.data) throw new EclecticError('The season settings are missing.');
-    const config: EclecticConfig = {
-      holes: (holesRes.data ?? []) as CourseHole[],
-      settings: {
-        season_start: String(settingsRes.data.season_start).slice(0, 10),
-        season_end: String(settingsRes.data.season_end).slice(0, 10),
-        allowance_pct: normaliseAllowance(settingsRes.data.allowance_pct as number),
-      },
-    };
-    AsyncStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(config)).catch(() => {});
-    return config;
-  } catch (e) {
-    const cached = await AsyncStorage.getItem(CONFIG_CACHE_KEY).catch(() => null);
-    if (cached) return JSON.parse(cached) as EclecticConfig;
-    throw e;
-  }
+  const [holesRes, settingsRes] = await Promise.all([
+    supabase.from('course_holes').select('hole, par, stroke_index').order('hole'),
+    supabase.from('eclectic_settings').select('season_start, season_end, allowance_pct').limit(1).maybeSingle(),
+  ]);
+  if (holesRes.error) fail(holesRes.error);
+  if (settingsRes.error) fail(settingsRes.error);
+  if (!settingsRes.data) throw new EclecticError('The season settings are missing.');
+  return {
+    holes: (holesRes.data ?? []) as CourseHole[],
+    settings: {
+      season_start: String(settingsRes.data.season_start).slice(0, 10),
+      season_end: String(settingsRes.data.season_end).slice(0, 10),
+      allowance_pct: normaliseAllowance(settingsRes.data.allowance_pct as number),
+    },
+  };
 }
 
 export const eclecticKeys = {
@@ -145,8 +136,10 @@ export function useEclecticConfig(enabled = true) {
   return useQuery({
     queryKey: eclecticKeys.config,
     queryFn: fetchConfig,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    // Always stale: every mount re-reads eclectic_settings, and nothing survives an app restart.
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: true,
     enabled,
   });
 }

@@ -268,9 +268,9 @@ function Leaderboard() {
   ) : (
     <View style={styles.empty}>
       <Text style={styles.emptyTitle}>No rounds yet</Text>
-      <Text style={styles.emptyText}>
-        No rounds yet. The competition starts {settings ? formatLongDate(settings.season_start) : '1 April 2027'}.
-      </Text>
+      {settings ? (
+        <Text style={styles.emptyText}>The competition starts {formatLongDate(settings.season_start)}.</Text>
+      ) : null}
     </View>
   );
 
