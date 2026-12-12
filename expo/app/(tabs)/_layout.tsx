@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Calendar, Info } from 'lucide-react-native';
+import { Calendar, Info, Trophy } from 'lucide-react-native';
 import React from 'react';
 import Colors from '@/constants/colors';
 
@@ -27,6 +27,13 @@ export default function TabLayout() {
         options={{
           title: 'Events',
           tabBarIcon: ({ color, size }) => <Calendar size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="eclectic"
+        options={{
+          title: 'Eclectic',
+          tabBarIcon: ({ color, size }) => <Trophy size={size} color={color} />,
         }}
       />
       <Tabs.Screen

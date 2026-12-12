@@ -1,0 +1,109 @@
+export const HOLES = 18;
+export const MIN_GROSS = 1;
+export const MAX_GROSS = 15;
+export const MIN_HANDICAP = -5;
+export const MAX_HANDICAP = 60;
+
+/** allowance_pct may be stored as 0.5 or as 50; normalise to a fraction. */
+export function normaliseAllowance(pct: number | null | undefined): number {
+  const n = Number(pct ?? 0.5);
+  if (!Number.isFinite(n)) return 0.5;
+  return n > 1 ? n / 100 : n;
+}
+
+/** Shots for the round: Math.ceil(courseHandicap * allowance_pct). */
+export function roundShots(courseHandicap: number, allowancePct: number): number {
+  return Math.ceil(courseHandicap * allowancePct);
+}
+
+/** Shots received on one hole, matching the database. Negative means shots given back. */
+export function shotsOnHole(n: number, strokeIndex: number): number {
+  if (n >= 0) {
+    return Math.floor(n / 18) + (strokeIndex <= n % 18 ? 1 : 0);
+  }
+  const m = -n;
+  return -(Math.floor(m / 18) + (strokeIndex > 18 - (m % 18) ? 1 : 0));
+}
+
+export function formatToPar(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '–';
+  if (value === 0) return 'E';
+  return value > 0 ? `+${value}` : `${value}`;
+}
+
+export function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
+// ---- Dates (all as local calendar dates, YYYY-MM-DD) ----
+
+function pad(n: number): string {
+  return n < 10 ? `0${n}` : `${n}`;
+}
+
+export function toISODate(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+export function parseISODate(s: string): Date {
+  const [y, m, d] = s.slice(0, 10).split('-').map(Number);
+  return new Date(y, (m ?? 1) - 1, d ?? 1, 12, 0, 0);
+}
+
+export function todayISO(): string {
+  return toISODate(new Date());
+}
+
+const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_LONG = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** "1 April 2027" */
+export function formatLongDate(iso: string): string {
+  const d = parseISODate(iso);
+  return `${d.getDate()} ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** "Sun 2 May 2027" */
+export function formatRoundDate(iso: string): string {
+  const d = parseISODate(iso);
+  return `${DAYS_SHORT[d.getDay()]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** "1 Apr – 30 Sep 2027" */
+export function formatSeasonRange(start: string, end: string): string {
+  const s = parseISODate(start);
+  const e = parseISODate(end);
+  const sameYear = s.getFullYear() === e.getFullYear();
+  const left = `${s.getDate()} ${MONTHS_SHORT[s.getMonth()]}${sameYear ? '' : ` ${s.getFullYear()}`}`;
+  return `${left} – ${e.getDate()} ${MONTHS_SHORT[e.getMonth()]} ${e.getFullYear()}`;
+}
+
+/** Most recent Sunday on or before the given date. */
+export function lastSundayOnOrBefore(iso: string): string {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() - d.getDay());
+  return toISODate(d);
+}
+
+/** Every Sunday in the season, none later than today, newest first. */
+export function selectableSundays(seasonStart: string, seasonEnd: string, today: string): string[] {
+  const upper = today < seasonEnd ? today : seasonEnd;
+  const out: string[] = [];
+  const d = parseISODate(lastSundayOnOrBefore(upper));
+  while (toISODate(d) >= seasonStart) {
+    out.push(toISODate(d));
+    d.setDate(d.getDate() - 7);
+  }
+  return out;
+}
+
+export function isOfflineError(message: string | null | undefined): boolean {
+  if (!message) return false;
+  return /network request failed|failed to fetch|network error|load failed|internet connection|timed out|fetch failed/i.test(
+    message
+  );
+}

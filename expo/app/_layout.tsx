@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import Colors from '@/constants/colors';
 import { BookedEventsProvider } from '@/hooks/useBookedEvents';
+import { EclecticAuthProvider } from '@/hooks/useEclecticAuth';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -34,10 +35,12 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <BookedEventsProvider>
-        <GestureHandlerRootView>
-          <StatusBar style="light" />
-          <RootLayoutNav />
-        </GestureHandlerRootView>
+        <EclecticAuthProvider>
+          <GestureHandlerRootView>
+            <StatusBar style="light" />
+            <RootLayoutNav />
+          </GestureHandlerRootView>
+        </EclecticAuthProvider>
       </BookedEventsProvider>
     </QueryClientProvider>
   );
