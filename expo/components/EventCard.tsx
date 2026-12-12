@@ -192,7 +192,7 @@ const styles = StyleSheet.create({
     height: 160,
   },
   imageOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     height: 160,
     backgroundColor: 'rgba(10, 20, 10, 0.3)',
   },

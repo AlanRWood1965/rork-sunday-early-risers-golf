@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   imageGradient: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(10, 20, 10, 0.35)',
   },
   specialBadge: {
