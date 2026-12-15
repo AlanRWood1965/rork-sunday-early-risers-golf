@@ -184,6 +184,8 @@ function Leaderboard() {
         ) : null}
       </LinearGradient>
 
+      <Text style={styles.leaderboardHeading}>Leaderboard</Text>
+
       {flash.message ? (
         <TouchableOpacity style={styles.flash} onPress={flash.clear} activeOpacity={0.9}>
           <Text style={styles.flashText}>{flash.message}</Text>
@@ -427,6 +429,15 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   flashText: { color: '#b9f0bb', fontSize: 16, fontWeight: '700' },
+  leaderboardHeading: {
+    color: Colors.gold,
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 1.6,
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 2,
+  },
   draftBox: {
     marginHorizontal: 16,
     marginTop: 12,
