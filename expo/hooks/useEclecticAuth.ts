@@ -7,7 +7,7 @@ import { isAdmin as rpcIsAdmin, isMember as rpcIsMember } from '@/services/eclec
 
 export type EclecticAuthStatus = 'loading' | 'signedOut' | 'checking' | 'member' | 'error';
 
-export const NOT_MEMBER_MESSAGE = "This email isn't on the Eclectic list. Ask Alan to add you.";
+export const NOT_MEMBER_MESSAGE = "The Eclectic is for registered entrants. Message Alan if you'd like to join.";
 
 export const [EclecticAuthProvider, useEclecticAuth] = createContextHook(() => {
   const queryClient = useQueryClient();
