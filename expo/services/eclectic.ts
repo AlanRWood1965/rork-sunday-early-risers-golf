@@ -97,16 +97,6 @@ export const fetchGrossExport = async () => (await rpc<GrossExportRow[] | null>(
 export const submitRound = (playedOn: string, courseHandicap: number, gross: (number | null)[]) =>
   rpc<string>('submit_round', { p_played_on: playedOn, p_course_handicap: courseHandicap, p_gross: gross });
 
-export const updateRound = (roundId: string, playedOn: string, courseHandicap: number, gross: (number | null)[]) =>
-  rpc<unknown>('update_round', {
-    p_round_id: roundId,
-    p_played_on: playedOn,
-    p_course_handicap: courseHandicap,
-    p_gross: gross,
-  });
-
-export const deleteRound = (roundId: string) => rpc<unknown>('delete_round', { p_round_id: roundId });
-
 export const voidRound = (roundId: string, reason: string) =>
   rpc<unknown>('void_round', { p_round_id: roundId, p_reason: reason });
 

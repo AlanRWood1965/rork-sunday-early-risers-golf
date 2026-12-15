@@ -1,11 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import * as Haptics from 'expo-haptics';
-import { ChevronDown, ChevronUp, Lock, Pencil, Trash2 } from 'lucide-react-native';
+import { Stack, useLocalSearchParams } from 'expo-router';
+import { ChevronDown, ChevronUp, Lock } from 'lucide-react-native';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,17 +12,7 @@ import {
 } from 'react-native';
 import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
-import {
-  CardRow,
-  deleteRound,
-  eclecticKeys,
-  MemberRound,
-  useCard,
-  useEclecticConfig,
-  useLeaderboard,
-  useMemberRounds,
-} from '@/services/eclectic';
-import { confirmAsync, showMessage } from '@/utils/dialogs';
+import { CardRow, MemberRound, useCard, useEclecticConfig, useLeaderboard, useMemberRounds } from '@/services/eclectic';
 import { formatRoundDate, formatToPar } from '@/utils/eclectic';
 
 function netColour(net: number | null, par: number): string {
@@ -141,7 +128,7 @@ export default function PlayerScreen() {
           <Text style={styles.emptyText}>No rounds entered yet.</Text>
         ) : (
           (rounds.data ?? []).map((r) => (
-            <RoundItem key={r.round_id} round={r} isOwn={isOwn} memberId={id} holes={cardRows} />
+            <RoundItem key={r.round_id} round={r} isOwn={isOwn} holes={cardRows} />
           ))
         )}
       </ScrollView>
@@ -177,47 +164,9 @@ function HoleRow({ rows, label }: { rows: CardRow[]; label: string }) {
   );
 }
 
-function RoundItem({
-  round,
-  isOwn,
-  memberId,
-  holes,
-}: {
-  round: MemberRound;
-  isOwn: boolean;
-  memberId: string;
-  holes: CardRow[];
-}) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
+function RoundItem({ round, isOwn, holes }: { round: MemberRound; isOwn: boolean; holes: CardRow[] }) {
   const [open, setOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const showGross = isOwn && !!round.gross_scores;
-
-  const onDelete = async () => {
-    const ok = await confirmAsync(
-      'Delete this round?',
-      `${formatRoundDate(round.played_on)} will be removed from your card.`,
-      'Delete',
-      true
-    );
-    if (!ok) return;
-    setDeleting(true);
-    try {
-      await deleteRound(round.round_id);
-      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: eclecticKeys.rounds(memberId) }),
-        queryClient.invalidateQueries({ queryKey: eclecticKeys.card(memberId) }),
-        queryClient.invalidateQueries({ queryKey: eclecticKeys.leaderboard }),
-        queryClient.invalidateQueries({ queryKey: eclecticKeys.lastHandicap }),
-      ]);
-    } catch (e) {
-      showMessage("Couldn't delete", e instanceof Error ? e.message : String(e));
-    } finally {
-      setDeleting(false);
-    }
-  };
 
   return (
     <View style={styles.round}>
@@ -238,33 +187,10 @@ function RoundItem({
 
       {isOwn ? (
         <View style={styles.ownActions}>
-          {round.editable ? (
-            <View style={styles.roundActions}>
-              <TouchableOpacity
-                style={styles.editBtn}
-                onPress={() => router.push({ pathname: '/eclectic/enter', params: { roundId: round.round_id } })}
-                testID={`round-edit-${round.round_id}`}
-              >
-                <Pencil size={18} color={Colors.darkGreen} />
-                <Text style={styles.editText}>Edit</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.deleteBtn} onPress={onDelete} disabled={deleting}>
-                {deleting ? (
-                  <ActivityIndicator color={Colors.error} />
-                ) : (
-                  <>
-                    <Trash2 size={18} color={Colors.error} />
-                    <Text style={styles.deleteText}>Delete</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <View style={styles.locked}>
-              <Lock size={14} color={Colors.textMuted} />
-              <Text style={styles.lockedText}>Locked</Text>
-            </View>
-          )}
+          <View style={styles.locked}>
+            <Lock size={14} color={Colors.textMuted} />
+            <Text style={styles.lockedText}>Submitted</Text>
+          </View>
         </View>
       ) : null}
 
@@ -389,30 +315,6 @@ const styles = StyleSheet.create({
   smallGross: { color: Colors.textMuted, fontSize: 12, fontWeight: '600', marginTop: 1 },
   grossNote: { color: Colors.textMuted, fontSize: 12, marginBottom: 6 },
   ownActions: { paddingHorizontal: 14, paddingBottom: 12 },
-  roundActions: { flexDirection: 'row', gap: 10, marginTop: 2 },
-  editBtn: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: 12,
-    backgroundColor: Colors.gold,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  editText: { color: Colors.darkGreen, fontSize: 16, fontWeight: '800' },
-  deleteBtn: {
-    flex: 1,
-    minHeight: 50,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.error,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  deleteText: { color: Colors.error, fontSize: 16, fontWeight: '800' },
-  locked: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, alignSelf: 'flex-start' },
+  locked: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2, alignSelf: 'flex-start' },
   lockedText: { color: Colors.textMuted, fontSize: 13, fontWeight: '700' },
 });

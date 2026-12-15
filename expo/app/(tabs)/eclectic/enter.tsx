@@ -20,16 +20,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, saveDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
-import {
-  CourseHole,
-  eclecticKeys,
-  submitRound,
-  updateRound,
-  useEclecticConfig,
-  useLastCourseHandicap,
-  useMemberRounds,
-} from '@/services/eclectic';
-import { showSavedConfirmation } from '@/utils/dialogs';
+import { CourseHole, eclecticKeys, submitRound, useEclecticConfig, useLastCourseHandicap } from '@/services/eclectic';
+import { confirmAsync, showMessage } from '@/utils/dialogs';
 import {
   clamp,
   formatRoundDate,
@@ -45,7 +37,33 @@ import {
   londonTodayISO,
 } from '@/utils/eclectic';
 
-const SAVED_MESSAGE = 'Round saved. You can change or delete it until midnight tonight.';
+const SUBMITTED_MESSAGE = 'Round submitted';
+const SUBMIT_CONFIRM_MESSAGE =
+  "Once submitted it's locked. If you spot a mistake later, ask Alan to void it and you can enter it again.";
+
+const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS_FULL = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/** e.g. "Sunday 6 December 2026" (from a plain YYYY-MM-DD string, no timezone shift). */
+function formatFullRoundDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return `${DAYS_FULL[date.getUTCDay()]} ${d} ${MONTHS_FULL[m - 1]} ${y}`;
+}
 const OFFLINE_MESSAGE = 'No signal. Your round is saved on this phone. Tap Submit again when you’re back online.';
 
 function parseHandicap(s: string): number | null {
@@ -60,8 +78,7 @@ function tick() {
 }
 
 export default function EnterRoundScreen() {
-  const params = useLocalSearchParams<{ roundId?: string; draft?: string }>();
-  const editingId = params.roundId ? String(params.roundId) : null;
+  const params = useLocalSearchParams<{ draft?: string }>();
   const resumeDraft = params.draft === '1';
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -69,8 +86,7 @@ export default function EnterRoundScreen() {
   const flash = useEclecticFlash();
   const { userId } = useEclecticAuth();
   const config = useEclecticConfig();
-  const lastCH = useLastCourseHandicap(!editingId);
-  const myRounds = useMemberRounds(editingId ? userId : null);
+  const lastCH = useLastCourseHandicap();
 
   const holes: CourseHole[] = useMemo(
     () => [...(config.data?.holes ?? [])].sort((a, b) => a.hole - b.hole),
@@ -80,20 +96,10 @@ export default function EnterRoundScreen() {
   const allowance = settings?.allowance_pct ?? 0.5;
   const today = londonTodayISO();
 
-  const editingRound = useMemo(
-    () => (editingId ? myRounds.data?.find((r) => r.round_id === editingId) ?? null : null),
-    [editingId, myRounds.data]
-  );
-
   const sundays = useMemo(() => {
     if (!settings) return [];
-    const list = selectableSundays(settings.season_start, settings.season_end, today);
-    if (editingRound && !list.includes(editingRound.played_on)) {
-      list.push(editingRound.played_on);
-      list.sort().reverse();
-    }
-    return list;
-  }, [settings, today, editingRound]);
+    return selectableSundays(settings.season_start, settings.season_end, today);
+  }, [settings, today]);
 
   const [ready, setReady] = useState(false);
   const [playedOn, setPlayedOn] = useState('');
@@ -117,45 +123,36 @@ export default function EnterRoundScreen() {
     setDraftOffer(null);
   }, []);
 
-  // Initialise once config (and the round being edited / last handicap) are available.
+  // Initialise once config and the last handicap are available.
   useEffect(() => {
     if (initRef.current || !settings || !holes.length || !userId) return;
-    if (editingId && !myRounds.data) return;
-    if (!editingId && lastCH.isLoading) return;
+    if (lastCH.isLoading) return;
     initRef.current = true;
 
     const pars = holes.map((h) => h.par);
-    if (editingRound) {
-      setPlayedOn(editingRound.played_on);
-      setHandicap(String(editingRound.course_handicap));
-      const g = editingRound.gross_scores ?? [];
-      setGross(pars.map((p, i) => (g[i] ?? null) === null ? p : (g[i] as number)));
-      setWg(pars.map((_, i) => (g[i] ?? null) === null));
-    } else {
-      const latest = lastSundayOnOrBefore(today);
-      setPlayedOn(sundays.includes(latest) ? latest : sundays[0] ?? '');
-      setHandicap(lastCH.data !== null && lastCH.data !== undefined ? String(lastCH.data) : '');
-      setGross(pars);
-      setWg(pars.map(() => false));
-    }
+    const latest = lastSundayOnOrBefore(today);
+    setPlayedOn(sundays.includes(latest) ? latest : sundays[0] ?? '');
+    setHandicap(lastCH.data !== null && lastCH.data !== undefined ? String(lastCH.data) : '');
+    setGross(pars);
+    setWg(pars.map(() => false));
 
     loadDraft().then((d) => {
-      if (d && d.userId === userId && d.roundId === editingId && d.gross.length === holes.length) {
+      if (d && d.userId === userId && !d.roundId && d.gross.length === holes.length) {
         if (resumeDraft) applyDraft(d);
         else setDraftOffer(d);
       }
       setReady(true);
     });
-  }, [settings, holes, userId, editingId, editingRound, myRounds.data, lastCH.isLoading, lastCH.data, sundays, today, resumeDraft, applyDraft]);
+  }, [settings, holes, userId, lastCH.isLoading, lastCH.data, sundays, today, resumeDraft, applyDraft]);
 
   // Save the form as the user goes.
   useEffect(() => {
     if (!ready || !dirty || !userId) return;
     const t = setTimeout(() => {
-      saveDraft({ userId, roundId: editingId, playedOn, handicap, gross, winterGreen: wg, savedAt: Date.now() });
+      saveDraft({ userId, roundId: null, playedOn, handicap, gross, winterGreen: wg, savedAt: Date.now() });
     }, 250);
     return () => clearTimeout(t);
-  }, [ready, dirty, userId, editingId, playedOn, handicap, gross, wg]);
+  }, [ready, dirty, userId, playedOn, handicap, gross, wg]);
 
   const ch = parseHandicap(handicap);
   const shots = ch === null ? null : roundShots(ch, allowance);
@@ -205,40 +202,24 @@ export default function EnterRoundScreen() {
 
   const submit = async () => {
     if (!canReview || ch === null || submitting) return;
+    const confirmed = await confirmAsync('Submit this round?', SUBMIT_CONFIRM_MESSAGE, 'Submit round', false, 'Go back');
+    if (!confirmed) return;
     setSubmitting(true);
     setSubmitError(null);
     const payload = perHole.map((p) => (p.blank ? null : p.gross));
     try {
-      let savedRoundId: string | null = editingId;
-      if (editingId) {
-        await updateRound(editingId, playedOn, ch, payload);
-      } else {
-        const result = await submitRound(playedOn, ch, payload);
-        savedRoundId = typeof result === 'string' && result ? result : null;
-      }
+      await submitRound(playedOn, ch, payload);
       await clearDraft();
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await queryClient.invalidateQueries({ queryKey: eclecticKeys.all, predicate: (q) => q.queryKey[1] !== 'config' });
-      flash.show(SAVED_MESSAGE, savedRoundId);
+      flash.show(SUBMITTED_MESSAGE);
       router.dismissTo('/eclectic');
-      if (savedRoundId) {
-        const roundId = savedRoundId;
-        showSavedConfirmation('Saved', SAVED_MESSAGE, () => {
-          flash.clear();
-          router.push({ pathname: '/eclectic/enter', params: { roundId } });
-        });
-      } else if (userId) {
-        const ownId = userId;
-        showSavedConfirmation('Saved', SAVED_MESSAGE, () => {
-          flash.clear();
-          router.push({ pathname: '/eclectic/player/[memberId]', params: { memberId: ownId } });
-        });
-      }
+      showMessage('Round submitted', SUBMITTED_MESSAGE);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       if (isOfflineError(msg) && userId) {
-        await saveDraft({ userId, roundId: editingId, playedOn, handicap, gross, winterGreen: wg, savedAt: Date.now() });
+        await saveDraft({ userId, roundId: null, playedOn, handicap, gross, winterGreen: wg, savedAt: Date.now() });
         setSubmitError(OFFLINE_MESSAGE);
       } else {
         setSubmitError(msg);
@@ -249,12 +230,9 @@ export default function EnterRoundScreen() {
   };
 
   // ---- Guard states ----
-  const loading = config.isLoading || (editingId ? myRounds.isLoading : lastCH.isLoading) || (!ready && !config.isError);
+  const loading = config.isLoading || lastCH.isLoading || (!ready && !config.isError);
   if (config.isError) {
     return <Centered title="Couldn't load the course" text={config.error?.message} />;
-  }
-  if (editingId && myRounds.data && !editingRound) {
-    return <Centered title="Round not found" text="It may have been deleted or locked." />;
   }
   if (loading) {
     return (
@@ -263,14 +241,14 @@ export default function EnterRoundScreen() {
       </View>
     );
   }
-  if (!editingId && settings && (today < settings.season_start || today > settings.season_end)) {
+  if (settings && (today < settings.season_start || today > settings.season_end)) {
     return <Centered title="Entries are closed" text="Rounds can only be entered during the season." />;
   }
   if (!sundays.length) {
     return <Centered title="No Sundays to choose yet" text="Rounds can be entered from the first Sunday of the season." />;
   }
 
-  const title = editingId ? (step === 'review' ? 'Review changes' : 'Edit round') : step === 'review' ? 'Review round' : 'Enter a round';
+  const title = step === 'review' ? 'Review round' : 'Enter a round';
 
   // ---- Review ----
   if (step === 'review') {
@@ -278,42 +256,45 @@ export default function EnterRoundScreen() {
       <View style={styles.container}>
         <Stack.Screen options={{ title }} />
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
-          <View style={styles.summary}>
-            <SummaryItem label="Date" value={formatRoundDate(playedOn)} />
-            <SummaryItem label="Course handicap" value={String(ch)} />
-            <SummaryItem label="Shots" value={String(shots)} />
-          </View>
+          <Text style={styles.reviewDate}>{formatFullRoundDate(playedOn)}</Text>
+          <Text style={styles.reviewMeta}>
+            Course handicap: {ch} · Shots this round: {shots}
+          </Text>
+          <Text style={styles.reviewLockNote}>Check it carefully — once submitted, a round is locked.</Text>
           <View style={styles.reviewTable}>
             <View style={[styles.reviewRow, styles.reviewHeadRow]}>
               <Text style={[styles.reviewHead, styles.rcHole]}>Hole</Text>
               <Text style={[styles.reviewHead, styles.rcNum]}>Par</Text>
+              <Text style={[styles.reviewHead, styles.rcNum]}>SI</Text>
               <Text style={[styles.reviewHead, styles.rcNum]}>Gross</Text>
+              <Text style={[styles.reviewHead, styles.rcNum]}>Shots</Text>
               <Text style={[styles.reviewHead, styles.rcNum]}>Net</Text>
             </View>
             {perHole.map((p) => (
               <View key={p.hole.hole} style={styles.reviewRow}>
                 <Text style={[styles.reviewCell, styles.rcHole]}>{p.hole.hole}</Text>
                 <Text style={[styles.reviewCellMuted, styles.rcNum]}>{p.hole.par}</Text>
-                <Text style={[styles.reviewCell, styles.rcNum]}>{p.blank ? 'WG' : p.gross}</Text>
+                <Text style={[styles.reviewCellMuted, styles.rcNum]}>{p.hole.stroke_index}</Text>
+                <Text style={[styles.reviewCell, styles.rcNum, p.blank && { color: Colors.gold }]}>{p.blank ? 'WG' : p.gross}</Text>
+                <Text style={[styles.reviewCellMuted, styles.rcNum]}>{p.blank ? '–' : p.shots}</Text>
                 <Text
                   style={[
                     styles.reviewCell,
                     styles.rcNum,
                     styles.reviewNet,
                     p.net !== null && p.net < p.hole.par && { color: Colors.success },
-                    p.blank && { color: Colors.textMuted },
+                    p.blank && { color: Colors.gold },
                   ]}
                 >
                   {p.blank ? 'WG' : p.net}
                 </Text>
               </View>
             ))}
-            <View style={[styles.reviewRow, styles.reviewTotalRow]}>
-              <Text style={[styles.reviewTotal, styles.rcHole]}>{scored.length} holes</Text>
-              <Text style={[styles.reviewCellMuted, styles.rcNum]} />
-              <Text style={[styles.reviewTotal, styles.rcNum]}>{grossTotal}</Text>
-              <Text style={[styles.reviewTotal, styles.rcNum, { color: Colors.gold }]}>{netTotal}</Text>
-            </View>
+          </View>
+          <View style={styles.reviewTotals}>
+            <SummaryItem label="Holes played" value={String(scored.length)} />
+            <SummaryItem label="Gross total" value={String(grossTotal)} />
+            <SummaryItem label="Net total" value={String(netTotal)} />
           </View>
           {submitError ? (
             <View style={styles.errorBox}>
@@ -322,8 +303,13 @@ export default function EnterRoundScreen() {
           ) : null}
         </ScrollView>
         <View style={[styles.footer, { paddingBottom: 12 + (Platform.OS === 'web' ? 0 : 0) }]}>
-          <TouchableOpacity style={styles.secondaryBtn} onPress={() => setStep('form')} disabled={submitting}>
-            <Text style={styles.secondaryText}>Back</Text>
+          <TouchableOpacity
+            style={styles.secondaryBtn}
+            onPress={() => setStep('form')}
+            disabled={submitting}
+            testID="round-back-to-edit"
+          >
+            <Text style={styles.secondaryText}>Back to edit</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.primaryBtn, { flex: 1 }, submitting && styles.btnDisabled]}
@@ -336,7 +322,7 @@ export default function EnterRoundScreen() {
             ) : (
               <>
                 <Check size={22} color={Colors.darkGreen} strokeWidth={3} />
-                <Text style={styles.primaryText}>Submit</Text>
+                <Text style={styles.primaryText}>Submit round</Text>
               </>
             )}
           </TouchableOpacity>
@@ -739,6 +725,10 @@ const styles = StyleSheet.create({
   },
   draftHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   draftTitle: { color: Colors.white, fontSize: 17, fontWeight: '700' },
+  reviewDate: { color: Colors.white, fontSize: 24, fontWeight: '800', marginBottom: 4 },
+  reviewMeta: { color: Colors.goldLight, fontSize: 17, fontWeight: '700' },
+  reviewLockNote: { color: Colors.textSecondary, fontSize: 15, marginTop: 8, marginBottom: 14, lineHeight: 21 },
+  reviewTotals: { flexDirection: 'row', gap: 8, marginTop: 12 },
   summary: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   summaryItem: {
     flex: 1,
@@ -773,7 +763,7 @@ const styles = StyleSheet.create({
   reviewTotalRow: { backgroundColor: Colors.darkGreen, borderBottomWidth: 0, minHeight: 50 },
   reviewTotal: { color: Colors.white, fontSize: 18, fontWeight: '800' },
   rcHole: { flex: 1 },
-  rcNum: { width: 64, textAlign: 'right' },
+  rcNum: { width: 44, textAlign: 'right' },
   errorBox: {
     marginTop: 14,
     backgroundColor: 'rgba(229,115,115,0.12)',

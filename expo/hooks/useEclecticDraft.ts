@@ -36,14 +36,12 @@ export async function clearDraft(): Promise<void> {
 /** One-off banner message shown on the leaderboard (e.g. after a round is saved). */
 interface FlashState {
   message: string | null;
-  roundId: string | null;
-  show: (m: string, roundId?: string | null) => void;
+  show: (m: string) => void;
   clear: () => void;
 }
 
 export const useEclecticFlash = create<FlashState>((set) => ({
   message: null,
-  roundId: null,
-  show: (message, roundId) => set({ message, roundId: roundId ?? null }),
-  clear: () => set({ message: null, roundId: null }),
+  show: (message) => set({ message }),
+  clear: () => set({ message: null }),
 }));

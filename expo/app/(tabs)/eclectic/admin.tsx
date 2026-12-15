@@ -144,7 +144,10 @@ function VoidSection() {
         queryClient.invalidateQueries({ queryKey: eclecticKeys.card(memberId) }),
         queryClient.invalidateQueries({ queryKey: eclecticKeys.leaderboard }),
       ]);
-      showMessage('Round voided', `${formatRoundDate(round.played_on)} no longer counts.`);
+      showMessage(
+        'Round voided',
+        `Round voided. ${player?.full_name ?? 'Player'} can now enter their round for ${formatRoundDate(round.played_on)} again.`
+      );
       setRoundId(null);
       setReason('');
     } catch (e) {

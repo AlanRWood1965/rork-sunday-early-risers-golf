@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, FileEdit, LogOut, Pencil, Plus, Shield } from 'lucide-react-native';
+import { ChevronRight, FileEdit, LogOut, Plus, Shield } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -85,10 +85,10 @@ function Leaderboard() {
   );
 
   useEffect(() => {
-    if (!flash.message || flash.roundId) return;
+    if (!flash.message) return;
     const t = setTimeout(flash.clear, 6000);
     return () => clearTimeout(t);
-  }, [flash.message, flash.roundId, flash.clear]);
+  }, [flash.message, flash.clear]);
 
   const settings = settingsQuery.data;
   // Plain YYYY-MM-DD string comparison against today's date in Europe/London.
@@ -220,29 +220,9 @@ function Leaderboard() {
       </LinearGradient>
 
       {flash.message ? (
-        <View style={styles.flash}>
+        <TouchableOpacity style={styles.flash} onPress={flash.clear} activeOpacity={0.9}>
           <Text style={styles.flashText}>{flash.message}</Text>
-          <View style={styles.flashActions}>
-            {flash.roundId ? (
-              <TouchableOpacity
-                style={styles.flashEditBtn}
-                activeOpacity={0.85}
-                onPress={() => {
-                  const roundId = flash.roundId;
-                  flash.clear();
-                  if (roundId) router.push({ pathname: '/eclectic/enter', params: { roundId } });
-                }}
-                testID="eclectic-flash-edit-round"
-              >
-                <Pencil size={16} color={Colors.darkGreen} />
-                <Text style={styles.flashEditText}>Edit this round</Text>
-              </TouchableOpacity>
-            ) : null}
-            <TouchableOpacity style={styles.flashDismiss} onPress={flash.clear} activeOpacity={0.85} testID="eclectic-flash-dismiss">
-              <Text style={styles.flashDismissText}>Dismiss</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        </TouchableOpacity>
       ) : null}
 
       {draft && seasonOpen ? (
@@ -508,20 +488,6 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   flashText: { color: '#b9f0bb', fontSize: 16, fontWeight: '700' },
-  flashActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
-  flashEditBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: Colors.gold,
-    justifyContent: 'center',
-  },
-  flashEditText: { color: Colors.darkGreen, fontSize: 15, fontWeight: '800' },
-  flashDismiss: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
-  flashDismissText: { color: '#b9f0bb', fontSize: 15, fontWeight: '700' },
   draftBox: {
     marginHorizontal: 16,
     marginTop: 12,
