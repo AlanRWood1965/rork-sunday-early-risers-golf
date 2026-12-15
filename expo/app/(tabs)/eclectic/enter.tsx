@@ -29,7 +29,7 @@ import {
   useLastCourseHandicap,
   useMemberRounds,
 } from '@/services/eclectic';
-import { showMessage } from '@/utils/dialogs';
+import { showSavedConfirmation } from '@/utils/dialogs';
 import {
   clamp,
   formatRoundDate,
@@ -45,7 +45,7 @@ import {
   londonTodayISO,
 } from '@/utils/eclectic';
 
-const SAVED_MESSAGE = 'Round saved. You can change it until midnight tonight.';
+const SAVED_MESSAGE = 'Round saved. You can change or delete it until midnight tonight.';
 const OFFLINE_MESSAGE = 'No signal. Your round is saved on this phone. Tap Submit again when you’re back online.';
 
 function parseHandicap(s: string): number | null {
@@ -209,14 +209,31 @@ export default function EnterRoundScreen() {
     setSubmitError(null);
     const payload = perHole.map((p) => (p.blank ? null : p.gross));
     try {
-      if (editingId) await updateRound(editingId, playedOn, ch, payload);
-      else await submitRound(playedOn, ch, payload);
+      let savedRoundId: string | null = editingId;
+      if (editingId) {
+        await updateRound(editingId, playedOn, ch, payload);
+      } else {
+        const result = await submitRound(playedOn, ch, payload);
+        savedRoundId = typeof result === 'string' && result ? result : null;
+      }
       await clearDraft();
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await queryClient.invalidateQueries({ queryKey: eclecticKeys.all, predicate: (q) => q.queryKey[1] !== 'config' });
-      flash.show(SAVED_MESSAGE);
-      showMessage('Saved', SAVED_MESSAGE);
+      flash.show(SAVED_MESSAGE, savedRoundId);
       router.dismissTo('/eclectic');
+      if (savedRoundId) {
+        const roundId = savedRoundId;
+        showSavedConfirmation('Saved', SAVED_MESSAGE, () => {
+          flash.clear();
+          router.push({ pathname: '/eclectic/enter', params: { roundId } });
+        });
+      } else if (userId) {
+        const ownId = userId;
+        showSavedConfirmation('Saved', SAVED_MESSAGE, () => {
+          flash.clear();
+          router.push({ pathname: '/eclectic/player/[memberId]', params: { memberId: ownId } });
+        });
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);

@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { ChevronRight, FileEdit, LogOut, Plus, Shield } from 'lucide-react-native';
+import { ChevronRight, FileEdit, LogOut, Pencil, Plus, Shield } from 'lucide-react-native';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -85,10 +85,10 @@ function Leaderboard() {
   );
 
   useEffect(() => {
-    if (!flash.message) return;
+    if (!flash.message || flash.roundId) return;
     const t = setTimeout(flash.clear, 6000);
     return () => clearTimeout(t);
-  }, [flash.message, flash.clear]);
+  }, [flash.message, flash.roundId, flash.clear]);
 
   const settings = settingsQuery.data;
   // Plain YYYY-MM-DD string comparison against today's date in Europe/London.
@@ -104,6 +104,16 @@ function Leaderboard() {
 
   const tap = () => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const openMyRounds = () => {
+    if (!userId) return;
+    tap();
+    const ownName = rows.find((r) => r.member_id === userId)?.full_name;
+    router.push({
+      pathname: '/eclectic/player/[memberId]',
+      params: ownName ? { memberId: userId, name: ownName } : { memberId: userId },
+    });
   };
 
   const onSignOut = async () => {
@@ -149,18 +159,31 @@ function Leaderboard() {
         {/* Season action: depends only on today's date vs eclectic_settings,
             never on whether the leaderboard has rows. Sits directly under the title. */}
         {seasonOpen ? (
-          <TouchableOpacity
-            style={styles.enterBtn}
-            activeOpacity={0.85}
-            onPress={() => {
-              tap();
-              router.push('/eclectic/enter');
-            }}
-            testID="eclectic-enter-round"
-          >
-            <Plus size={24} color={Colors.darkGreen} strokeWidth={3} />
-            <Text style={styles.enterBtnText}>Enter a round</Text>
-          </TouchableOpacity>
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={styles.enterBtn}
+              activeOpacity={0.85}
+              onPress={() => {
+                tap();
+                router.push('/eclectic/enter');
+              }}
+              testID="eclectic-enter-round"
+            >
+              <Plus size={24} color={Colors.darkGreen} strokeWidth={3} />
+              <Text style={styles.enterBtnText}>Enter a round</Text>
+            </TouchableOpacity>
+            {userId ? (
+              <TouchableOpacity
+                style={styles.myRoundsBtn}
+                activeOpacity={0.85}
+                onPress={openMyRounds}
+                testID="eclectic-my-rounds"
+              >
+                <FileEdit size={20} color={Colors.gold} />
+                <Text style={styles.myRoundsBtnText}>My rounds</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
         ) : seasonOver ? (
           <View style={styles.closedBox}>
             <Text style={styles.closedText}>Entries closed. Winner presented 3 December 2027</Text>
@@ -182,12 +205,44 @@ function Leaderboard() {
             <Text style={styles.closedText}>Loading season dates…</Text>
           </View>
         ) : null}
+
+        {userId && !seasonOpen ? (
+          <TouchableOpacity
+            style={styles.myRoundsBtnSolo}
+            activeOpacity={0.85}
+            onPress={openMyRounds}
+            testID="eclectic-my-rounds"
+          >
+            <FileEdit size={20} color={Colors.gold} />
+            <Text style={styles.myRoundsBtnText}>My rounds</Text>
+          </TouchableOpacity>
+        ) : null}
       </LinearGradient>
 
       {flash.message ? (
-        <TouchableOpacity style={styles.flash} onPress={flash.clear} activeOpacity={0.9}>
+        <View style={styles.flash}>
           <Text style={styles.flashText}>{flash.message}</Text>
-        </TouchableOpacity>
+          <View style={styles.flashActions}>
+            {flash.roundId ? (
+              <TouchableOpacity
+                style={styles.flashEditBtn}
+                activeOpacity={0.85}
+                onPress={() => {
+                  const roundId = flash.roundId;
+                  flash.clear();
+                  if (roundId) router.push({ pathname: '/eclectic/enter', params: { roundId } });
+                }}
+                testID="eclectic-flash-edit-round"
+              >
+                <Pencil size={16} color={Colors.darkGreen} />
+                <Text style={styles.flashEditText}>Edit this round</Text>
+              </TouchableOpacity>
+            ) : null}
+            <TouchableOpacity style={styles.flashDismiss} onPress={flash.clear} activeOpacity={0.85} testID="eclectic-flash-dismiss">
+              <Text style={styles.flashDismissText}>Dismiss</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       ) : null}
 
       {draft && seasonOpen ? (
@@ -381,8 +436,9 @@ const styles = StyleSheet.create({
   kicker: { color: Colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.6 },
   title: { color: Colors.white, fontSize: 42, fontWeight: '800', letterSpacing: -0.8, marginTop: 4 },
   subtitle: { color: Colors.textSecondary, fontSize: 16, marginTop: 4 },
+  actionRow: { flexDirection: 'row', gap: 10, marginTop: 20 },
   enterBtn: {
-    marginTop: 20,
+    flex: 1,
     backgroundColor: Colors.gold,
     borderRadius: 16,
     minHeight: 62,
@@ -397,6 +453,31 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   enterBtnText: { color: Colors.darkGreen, fontSize: 20, fontWeight: '800' },
+  myRoundsBtn: {
+    minHeight: 62,
+    paddingHorizontal: 18,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.goldDark,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  myRoundsBtnSolo: {
+    marginTop: 12,
+    minHeight: 54,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: Colors.goldDark,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  myRoundsBtnText: { color: Colors.gold, fontSize: 17, fontWeight: '800' },
   closedBox: {
     marginTop: 20,
     borderRadius: 14,
@@ -427,6 +508,20 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   flashText: { color: '#b9f0bb', fontSize: 16, fontWeight: '700' },
+  flashActions: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  flashEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: Colors.gold,
+    justifyContent: 'center',
+  },
+  flashEditText: { color: Colors.darkGreen, fontSize: 15, fontWeight: '800' },
+  flashDismiss: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' },
+  flashDismissText: { color: '#b9f0bb', fontSize: 15, fontWeight: '700' },
   draftBox: {
     marginHorizontal: 16,
     marginTop: 12,

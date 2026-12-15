@@ -236,6 +236,38 @@ function RoundItem({
         {open ? <ChevronUp size={22} color={Colors.textMuted} /> : <ChevronDown size={22} color={Colors.textMuted} />}
       </TouchableOpacity>
 
+      {isOwn ? (
+        <View style={styles.ownActions}>
+          {round.editable ? (
+            <View style={styles.roundActions}>
+              <TouchableOpacity
+                style={styles.editBtn}
+                onPress={() => router.push({ pathname: '/eclectic/enter', params: { roundId: round.round_id } })}
+                testID={`round-edit-${round.round_id}`}
+              >
+                <Pencil size={18} color={Colors.darkGreen} />
+                <Text style={styles.editText}>Edit</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.deleteBtn} onPress={onDelete} disabled={deleting}>
+                {deleting ? (
+                  <ActivityIndicator color={Colors.error} />
+                ) : (
+                  <>
+                    <Trash2 size={18} color={Colors.error} />
+                    <Text style={styles.deleteText}>Delete</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <View style={styles.locked}>
+              <Lock size={14} color={Colors.textMuted} />
+              <Text style={styles.lockedText}>Locked</Text>
+            </View>
+          )}
+        </View>
+      ) : null}
+
       {open ? (
         <View style={styles.roundBody}>
           {[0, 9].map((start) => (
@@ -258,36 +290,6 @@ function RoundItem({
             </View>
           ))}
           {showGross ? <Text style={styles.grossNote}>Top: net · Bottom: your gross</Text> : null}
-
-          {isOwn ? (
-            round.editable ? (
-              <View style={styles.roundActions}>
-                <TouchableOpacity
-                  style={styles.editBtn}
-                  onPress={() => router.push({ pathname: '/eclectic/enter', params: { roundId: round.round_id } })}
-                  testID={`round-edit-${round.round_id}`}
-                >
-                  <Pencil size={18} color={Colors.darkGreen} />
-                  <Text style={styles.editText}>Edit</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.deleteBtn} onPress={onDelete} disabled={deleting}>
-                  {deleting ? (
-                    <ActivityIndicator color={Colors.error} />
-                  ) : (
-                    <>
-                      <Trash2 size={18} color={Colors.error} />
-                      <Text style={styles.deleteText}>Delete</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            ) : (
-              <View style={styles.locked}>
-                <Lock size={14} color={Colors.textMuted} />
-                <Text style={styles.lockedText}>Locked</Text>
-              </View>
-            )
-          ) : null}
         </View>
       ) : null}
     </View>
@@ -386,7 +388,8 @@ const styles = StyleSheet.create({
   smallNet: { fontSize: 18, fontWeight: '800', marginTop: 2 },
   smallGross: { color: Colors.textMuted, fontSize: 12, fontWeight: '600', marginTop: 1 },
   grossNote: { color: Colors.textMuted, fontSize: 12, marginBottom: 6 },
-  roundActions: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  ownActions: { paddingHorizontal: 14, paddingBottom: 12 },
+  roundActions: { flexDirection: 'row', gap: 10, marginTop: 2 },
   editBtn: {
     flex: 1,
     minHeight: 50,
