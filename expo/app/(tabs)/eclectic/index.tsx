@@ -19,13 +19,20 @@ import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
 import { LeaderboardRow, useEclecticSettings, useLeaderboard } from '@/services/eclectic';
-import { confirmAsync } from '@/utils/dialogs';
+import { confirmAsync, showMessage } from '@/utils/dialogs';
 import { formatLongDate, formatSeasonRange, formatToPar, isBetweenISO, londonTodayISO } from '@/utils/eclectic';
+
+const COUNTBACK_MESSAGE = 'Level on net. Split on countback: back nine, last six, last three, 18th.';
+
+/** A place is shared only when the row directly above or below has the same place value. */
+function isSharedPlace(rows: LeaderboardRow[], i: number): boolean {
+  const p = rows[i].place;
+  return (i > 0 && rows[i - 1].place === p) || (i < rows.length - 1 && rows[i + 1].place === p);
+}
 
 function placeLabel(rows: LeaderboardRow[], i: number): string {
   const p = rows[i].place;
-  const tied = (i > 0 && rows[i - 1].place === p) || (i < rows.length - 1 && rows[i + 1].place === p);
-  return tied ? `=${p}` : `${p}`;
+  return isSharedPlace(rows, i) ? `=${p}` : `${p}`;
 }
 
 export default function EclecticHome() {
@@ -218,7 +225,7 @@ function Leaderboard() {
         <View style={styles.colHeader}>
           <Text style={[styles.colText, { width: 46 }]}>POS</Text>
           <Text style={[styles.colText, { flex: 1 }]}>PLAYER</Text>
-          <Text style={[styles.colText, { width: 56, textAlign: 'right' }]}>NET</Text>
+          <Text style={[styles.colText, { width: 104, textAlign: 'right' }]}>NET</Text>
           <Text style={[styles.colText, { width: 52, textAlign: 'right' }]}>PAR</Text>
           <View style={{ width: 22 }} />
         </View>
@@ -229,6 +236,8 @@ function Leaderboard() {
   const renderItem = ({ item, index }: { item: LeaderboardRow; index: number }) => {
     const mine = item.member_id === userId;
     const toPar = item.net_to_par;
+    const sharedPlace = isSharedPlace(rows, index);
+    const showCountback = !!item.decided_on_countback && !sharedPlace;
     return (
       <TouchableOpacity
         style={[styles.row, mine && styles.rowMine]}
@@ -261,7 +270,28 @@ function Leaderboard() {
             ) : null}
           </View>
         </View>
-        <Text style={styles.netTotal}>{item.net_total ?? '–'}</Text>
+        <View style={styles.netCol}>
+          <Text style={styles.netTotal}>{item.net_total ?? '–'}</Text>
+          {showCountback ? (
+            <TouchableOpacity
+              style={styles.countbackTag}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+              activeOpacity={0.7}
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                tap();
+                showMessage('Countback', COUNTBACK_MESSAGE);
+              }}
+              testID={`leaderboard-countback-${index}`}
+              accessibilityRole="button"
+              accessibilityLabel="Countback explanation"
+            >
+              <Text style={styles.countbackText}>c/b</Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.countbackSpacer} />
+          )}
+        </View>
         <Text
           style={[
             styles.toPar,
@@ -452,7 +482,23 @@ const styles = StyleSheet.create({
   meta: { color: Colors.textSecondary, fontSize: 14 },
   holesTag: { borderRadius: 8, backgroundColor: Colors.divider, paddingHorizontal: 7, paddingVertical: 2 },
   holesTagText: { color: Colors.textMuted, fontSize: 12, fontWeight: '700' },
-  netTotal: { width: 56, textAlign: 'right', color: Colors.white, fontSize: 24, fontWeight: '800' },
+  netCol: { width: 104, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  netTotal: { minWidth: 52, textAlign: 'right', color: Colors.white, fontSize: 24, fontWeight: '800' },
+  countbackTag: {
+    width: 40,
+    minHeight: 28,
+    marginLeft: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    backgroundColor: Colors.divider,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countbackText: { color: Colors.textMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
+  countbackSpacer: { width: 40, marginLeft: 6 },
   toPar: { width: 52, textAlign: 'right', color: Colors.textPrimary, fontSize: 18, fontWeight: '700', marginRight: 4 },
   empty: { alignItems: 'center', padding: 32, gap: 10 },
   emptyTitle: { color: Colors.white, fontSize: 20, fontWeight: '700', textAlign: 'center' },

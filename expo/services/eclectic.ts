@@ -27,6 +27,12 @@ export interface LeaderboardRow {
   holes_completed: number;
   net_total: number | null;
   net_to_par: number | null;
+  // Countback splits (optional so older cached/partial rows still type-check).
+  back_nine?: number | null;
+  last_six?: number | null;
+  last_three?: number | null;
+  last_hole?: number | null;
+  decided_on_countback?: boolean | null;
 }
 
 export interface CardRow {
@@ -70,6 +76,9 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 }
 
 // ---- Reads ----
+// eclectic_leaderboard() already sorts rows in the database (including countback
+// splits on level net totals). Never re-sort leaderboard rows in the app —
+// display them exactly in the order received.
 
 export const isMember = () => rpc<boolean>('is_member');
 export const isAdmin = () => rpc<boolean>('is_admin');
