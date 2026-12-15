@@ -21,7 +21,7 @@ import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, saveDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
 import { CourseHole, eclecticKeys, submitRound, useEclecticConfig, useLastCourseHandicap } from '@/services/eclectic';
-import { confirmAsync, showMessage } from '@/utils/dialogs';
+import { confirmAsync } from '@/utils/dialogs';
 import {
   clamp,
   formatRoundDate,
@@ -214,7 +214,6 @@ export default function EnterRoundScreen() {
       await queryClient.invalidateQueries({ queryKey: eclecticKeys.all, predicate: (q) => q.queryKey[1] !== 'config' });
       flash.show(SUBMITTED_MESSAGE);
       router.dismissTo('/eclectic');
-      showMessage('Round submitted', SUBMITTED_MESSAGE);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
