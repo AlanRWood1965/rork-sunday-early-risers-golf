@@ -431,12 +431,13 @@ const styles = StyleSheet.create({
   flashText: { color: '#b9f0bb', fontSize: 16, fontWeight: '700' },
   leaderboardHeading: {
     color: Colors.gold,
-    fontSize: 13,
+    fontSize: 28,
     fontWeight: '800',
-    letterSpacing: 1.6,
+    letterSpacing: 0.5,
+    textAlign: 'center',
     paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 2,
+    paddingTop: 22,
+    paddingBottom: 4,
   },
   draftBox: {
     marginHorizontal: 16,
