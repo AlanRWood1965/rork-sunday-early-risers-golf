@@ -101,11 +101,11 @@ export default function SignIn() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>SER · KILLERMONT</Text>
+          <Text style={styles.badgeText}>Sunday Early Risers</Text>
         </View>
-        <Text style={styles.title}>Eclectic 2027</Text>
+        <Text style={styles.title}>SER’s Eclectic 2027</Text>
         <Text style={styles.subtitle}>
-          Sign in to enter your Sunday rounds and follow the season-long ringer.
+          Sign in to enter your Sunday rounds and join our season long Eclectic Competition.
         </Text>
 
         {shownError ? (
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     marginBottom: 16,
   },
-  badgeText: { color: Colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
+  badgeText: { color: Colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
   title: { color: Colors.white, fontSize: 40, fontWeight: '800', letterSpacing: -0.5 },
   subtitle: { color: Colors.textSecondary, fontSize: 17, lineHeight: 24, marginTop: 8, marginBottom: 24 },
   card: {
