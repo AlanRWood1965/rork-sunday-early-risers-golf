@@ -11,6 +11,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '@/constants/colors';
@@ -21,6 +22,10 @@ type Step = 'email' | 'code' | 'password';
 
 export default function SignIn() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  // Size the title to the available width (minus the container's 20px
+  // padding on each side) so the whole wording fits on one line.
+  const titleFontSize = Math.max(18, Math.min(30, Math.floor((width - 40) / 14.2)));
   const { notice, clearNotice, status } = useEclecticAuth();
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
@@ -103,7 +108,9 @@ export default function SignIn() {
         <View style={styles.badge}>
           <Text style={styles.badgeText}>Sunday Early Risers</Text>
         </View>
-        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>Eclectic Competition 2027</Text>
+        <Text style={[styles.title, { fontSize: titleFontSize }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+          Eclectic Competition 2027
+        </Text>
         <Text style={styles.subtitle}>
           Sign in to enter your Sunday rounds and join the SER’s season long Eclectic Competition.
         </Text>
