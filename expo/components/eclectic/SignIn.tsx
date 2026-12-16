@@ -103,9 +103,9 @@ export default function SignIn() {
         <View style={styles.badge}>
           <Text style={styles.badgeText}>Sunday Early Risers</Text>
         </View>
-        <Text style={styles.title}>SER’s Eclectic 2027</Text>
+        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>SER’s Eclectic 2027</Text>
         <Text style={styles.subtitle}>
-          Sign in to enter your Sunday rounds and join our season long Eclectic Competition.
+          Sign in to enter your Sunday rounds and join the SER’s season long Eclectic Competition.
         </Text>
 
         {shownError ? (
@@ -305,7 +305,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   badgeText: { color: Colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
-  title: { color: Colors.white, fontSize: 40, fontWeight: '800', letterSpacing: -0.5 },
+  title: { color: Colors.white, fontSize: 34, fontWeight: '800', letterSpacing: -0.5 },
   subtitle: { color: Colors.textSecondary, fontSize: 17, lineHeight: 24, marginTop: 8, marginBottom: 24 },
   card: {
     backgroundColor: Colors.cardGreen,
