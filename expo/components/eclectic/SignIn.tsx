@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { Mail, ShieldCheck } from 'lucide-react-native';
+import { Lock, Mail, ShieldCheck } from 'lucide-react-native';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -17,7 +17,7 @@ import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { supabase } from '@/lib/supabase';
 
-type Step = 'email' | 'code';
+type Step = 'email' | 'code' | 'password';
 
 export default function SignIn() {
   const insets = useSafeAreaInsets();
@@ -25,6 +25,7 @@ export default function SignIn() {
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export default function SignIn() {
   const cleanEmail = email.trim().toLowerCase();
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
   const codeValid = /^\d{6,8}$/.test(code);
+  const passwordValid = password.length > 0;
   const checking = status === 'checking';
 
   const sendCode = useCallback(async () => {
@@ -70,6 +72,25 @@ export default function SignIn() {
     setStep('email');
     setCode('');
   }, [codeValid, busy, cleanEmail, code]);
+
+  const signInWithPassword = useCallback(async () => {
+    if (!emailValid || !passwordValid || busy) return;
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+    clearNotice();
+    const { error: err } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
+    setBusy(false);
+    if (err) {
+      if (Platform.OS !== 'web') void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setError('Email or password not recognised.');
+      return;
+    }
+    // Membership check happens in the auth provider, exactly as for code sign-in.
+    setStep('email');
+    setPassword('');
+    setCode('');
+  }, [emailValid, passwordValid, password, busy, cleanEmail, clearNotice]);
 
   const shownError = error ?? notice;
 
@@ -127,6 +148,89 @@ export default function SignIn() {
               ) : (
                 <Text style={styles.primaryBtnText}>Send me a code</Text>
               )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.lowKeyLinkBtn}
+              onPress={() => {
+                setStep('password');
+                setError(null);
+                setInfo(null);
+                clearNotice();
+              }}
+              disabled={busy || checking}
+              activeOpacity={0.7}
+              testID="signin-to-password"
+            >
+              <Text style={styles.lowKeyLinkText}>Sign in with password</Text>
+            </TouchableOpacity>
+          </View>
+        ) : step === 'password' ? (
+          <View style={styles.card}>
+            <Text style={styles.label}>Your email</Text>
+            <View style={styles.inputRow}>
+              <Mail size={22} color={Colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                placeholderTextColor={Colors.textMuted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                editable={!busy && !checking}
+                testID="signin-password-email"
+              />
+            </View>
+            <Text style={[styles.label, styles.passwordLabel]}>Password</Text>
+            <View style={styles.inputRow}>
+              <Lock size={22} color={Colors.textMuted} />
+              <TextInput
+                style={styles.input}
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Your password"
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="password"
+                textContentType="password"
+                secureTextEntry
+                returnKeyType="done"
+                onSubmitEditing={signInWithPassword}
+                editable={!busy && !checking}
+                testID="signin-password"
+              />
+            </View>
+            <TouchableOpacity
+              style={[styles.primaryBtn, (!emailValid || !passwordValid || busy || checking) && styles.btnDisabled]}
+              onPress={signInWithPassword}
+              disabled={!emailValid || !passwordValid || busy || checking}
+              activeOpacity={0.85}
+              testID="signin-password-submit"
+            >
+              {busy || checking ? (
+                <ActivityIndicator color={Colors.darkGreen} />
+              ) : (
+                <Text style={styles.primaryBtnText}>Sign in</Text>
+              )}
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.lowKeyLinkBtn}
+              onPress={() => {
+                setStep('email');
+                setPassword('');
+                setError(null);
+                setInfo(null);
+              }}
+              disabled={busy || checking}
+              activeOpacity={0.7}
+              testID="signin-to-code"
+            >
+              <Text style={styles.lowKeyLinkText}>Use an email code instead</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -235,6 +339,9 @@ const styles = StyleSheet.create({
   },
   btnDisabled: { opacity: 0.4 },
   primaryBtnText: { color: Colors.darkGreen, fontSize: 18, fontWeight: '800' },
+  passwordLabel: { marginTop: 16 },
+  lowKeyLinkBtn: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, marginTop: 10 },
+  lowKeyLinkText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
   linkRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   linkBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
   linkText: { color: Colors.gold, fontSize: 16, fontWeight: '600' },
