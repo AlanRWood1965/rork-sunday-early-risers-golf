@@ -104,13 +104,28 @@ export function daysBetweenISO(startISO: string, endISO: string): number {
   return Math.round((toUtcMs(endISO) - toUtcMs(startISO)) / 86400000);
 }
 
-/** Countdown line to the season end, e.g. "284 days remaining until the season ends". */
-export function seasonCountdownText(todayISO: string, seasonEndISO: string): string {
-  const days = daysBetweenISO(todayISO, seasonEndISO);
-  if (days < 0) return 'The season has ended';
-  if (days === 0) return 'The season ends today';
-  if (days === 1) return '1 day remaining until the season ends';
-  return `${days} days remaining until the season ends`;
+/** Number of Sundays from `fromISO` to `toISO`, inclusive of both ends. */
+export function countSundaysInclusive(fromISO: string, toISO: string): number {
+  if (fromISO > toISO) return 0;
+  const from = parseISODate(fromISO);
+  const toSunday = (7 - from.getDay()) % 7; // days until the next Sunday (0 if already Sunday)
+  const firstSunday = toISODate(new Date(from.getTime() + toSunday * 86400000));
+  if (firstSunday > toISO) return 0;
+  return 1 + Math.floor(daysBetweenISO(firstSunday, toISO) / 7);
+}
+
+/**
+ * Countdown line counting playable Sundays, e.g. "41 Sundays left until the season ends".
+ * Counts Sundays from max(today, season_start) through season_end inclusive, so a
+ * Sunday still to be played today counts, and Sundays before the season starts don't.
+ */
+export function seasonCountdownText(todayISO: string, seasonStartISO: string, seasonEndISO: string): string {
+  if (todayISO > seasonEndISO) return 'The season has ended';
+  const from = todayISO > seasonStartISO ? todayISO : seasonStartISO;
+  const sundays = countSundaysInclusive(from, seasonEndISO);
+  if (sundays === 0) return 'No Sundays left this season';
+  if (sundays === 1) return '1 Sunday left until the season ends';
+  return `${sundays} Sundays left until the season ends`;
 }
 
 /** Inclusive string comparison of YYYY-MM-DD dates: start <= today <= end. */

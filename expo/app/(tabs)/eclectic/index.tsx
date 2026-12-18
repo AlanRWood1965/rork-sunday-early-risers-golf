@@ -199,7 +199,7 @@ function Leaderboard() {
         </Text>
         {settings ? (
           <Text style={styles.countdown} testID="eclectic-countdown">
-            {seasonCountdownText(today, settings.season_end)}
+            {seasonCountdownText(today, settings.season_start, settings.season_end)}
           </Text>
         ) : null}
         <Text style={styles.subtitle}>
