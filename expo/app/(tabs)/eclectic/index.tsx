@@ -20,7 +20,14 @@ import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
 import { useAllowancePct, useEclecticSettings, useGrossLeaderboard, useLeaderboard } from '@/services/eclectic';
 import { confirmAsync, showMessage } from '@/utils/dialogs';
-import { formatLongDate, formatSeasonRange, formatToPar, isBetweenISO, londonTodayISO } from '@/utils/eclectic';
+import {
+  formatLongDate,
+  formatSeasonRange,
+  formatToPar,
+  isBetweenISO,
+  londonTodayISO,
+  seasonCountdownText,
+} from '@/utils/eclectic';
 
 const COUNTBACK_MESSAGE = 'Level on net. Split on countback: back nine, last six, last three, 18th.';
 const COUNTBACK_MESSAGE_GROSS = 'Level on gross. Split on countback: back nine, last six, last three, 18th.';
@@ -190,6 +197,11 @@ function Leaderboard() {
         <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
           SER’s Eclectic Championship {year}
         </Text>
+        {settings ? (
+          <Text style={styles.countdown} testID="eclectic-countdown">
+            {seasonCountdownText(today, settings.season_end)}
+          </Text>
+        ) : null}
         <Text style={styles.subtitle}>
           {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Lowest first
         </Text>
@@ -465,6 +477,7 @@ const styles = StyleSheet.create({
   title: { color: Colors.white, fontSize: 36, fontWeight: '800', letterSpacing: -0.6, marginTop: 4, lineHeight: 42 },
   titleRoad: { color: Colors.gold, fontSize: 30, lineHeight: 36, marginTop: 6 },
   subtitle: { color: Colors.textSecondary, fontSize: 16, marginTop: 4 },
+  countdown: { color: Colors.goldLight, fontSize: 17, fontWeight: '700', marginTop: 8 },
   enterBtn: {
     marginTop: 20,
     backgroundColor: Colors.gold,

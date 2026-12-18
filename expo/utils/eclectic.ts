@@ -95,6 +95,24 @@ export function londonTodayISO(now: Date = new Date()): string {
   return `${london.getUTCFullYear()}-${pad(london.getUTCMonth() + 1)}-${pad(london.getUTCDate())}`;
 }
 
+/** Whole days from one YYYY-MM-DD date to another (end minus start), using UTC midnights so DST can't shift the count. */
+export function daysBetweenISO(startISO: string, endISO: string): number {
+  const toUtcMs = (iso: string) => {
+    const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+    return Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1);
+  };
+  return Math.round((toUtcMs(endISO) - toUtcMs(startISO)) / 86400000);
+}
+
+/** Countdown line to the season end, e.g. "284 days remaining until the season ends". */
+export function seasonCountdownText(todayISO: string, seasonEndISO: string): string {
+  const days = daysBetweenISO(todayISO, seasonEndISO);
+  if (days < 0) return 'The season has ended';
+  if (days === 0) return 'The season ends today';
+  if (days === 1) return '1 day remaining until the season ends';
+  return `${days} days remaining until the season ends`;
+}
+
 /** Inclusive string comparison of YYYY-MM-DD dates: start <= today <= end. */
 export function isBetweenISO(today: string, start: string, end: string): boolean {
   return today >= start && today <= end;
