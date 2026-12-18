@@ -184,7 +184,12 @@ function Leaderboard() {
           </TouchableOpacity>
         </View>
         <Text style={styles.kicker}>SUNDAY EARLY RISERS · KILLERMONT</Text>
-        <Text style={styles.title}>Eclectic {year}</Text>
+        <Text style={[styles.title, styles.titleRoad]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          The Road to the Campsie Suite
+        </Text>
+        <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          SER’s Eclectic Championship {year}
+        </Text>
         <Text style={styles.subtitle}>
           {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Lowest first
         </Text>
@@ -457,7 +462,8 @@ const styles = StyleSheet.create({
   },
   pillText: { color: Colors.gold, fontSize: 14, fontWeight: '700' },
   kicker: { color: Colors.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.6 },
-  title: { color: Colors.white, fontSize: 42, fontWeight: '800', letterSpacing: -0.8, marginTop: 4 },
+  title: { color: Colors.white, fontSize: 36, fontWeight: '800', letterSpacing: -0.6, marginTop: 4, lineHeight: 42 },
+  titleRoad: { color: Colors.gold, fontSize: 30, lineHeight: 36, marginTop: 6 },
   subtitle: { color: Colors.textSecondary, fontSize: 16, marginTop: 4 },
   enterBtn: {
     marginTop: 20,
