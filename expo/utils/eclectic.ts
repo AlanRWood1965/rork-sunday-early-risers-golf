@@ -14,14 +14,19 @@ export function normaliseAllowance(pct: number | null | undefined): number {
 /** Display-only help text for the allowance percentage. Never used to calculate shots. */
 export function allowanceHelpText(pct: number | null | undefined): string {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) {
-    return 'You get a percentage of your course handicap, rounded up.';
+    return 'You get a percentage of your course handicap, rounded to the nearest shot.';
   }
-  return `You get ${pct}% of your course handicap, rounded up.`;
+  return `You get ${pct}% of your course handicap, rounded to the nearest shot.`;
 }
 
-/** Shots for the round: Math.ceil(courseHandicap * allowance_pct). */
+/**
+ * Shots for the round: course handicap x allowance, rounded to the nearest
+ * shot (halves away from zero). E.g. 7 x 75% = 5.25 -> 5; 9 x 75% = 6.75 -> 7.
+ * Display/preview only - the submitted gross scores are scored server-side.
+ */
 export function roundShots(courseHandicap: number, allowancePct: number): number {
-  return Math.ceil(courseHandicap * allowancePct);
+  const v = courseHandicap * allowancePct;
+  return Math.sign(v) * Math.floor(Math.abs(v) + 0.5);
 }
 
 /** Shots received on one hole, matching the database. Negative means shots given back. */
