@@ -11,6 +11,14 @@ export function normaliseAllowance(pct: number | null | undefined): number {
   return n > 1 ? n / 100 : n;
 }
 
+/** Display-only help text for the allowance percentage. Never used to calculate shots. */
+export function allowanceHelpText(pct: number | null | undefined): string {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) {
+    return 'You get a percentage of your course handicap, rounded up, with the shots applied by stroke index.';
+  }
+  return `You get ${pct}% of your course handicap, rounded up, with the shots applied by stroke index.`;
+}
+
 /** Shots for the round: Math.ceil(courseHandicap * allowance_pct). */
 export function roundShots(courseHandicap: number, allowancePct: number): number {
   return Math.ceil(courseHandicap * allowancePct);

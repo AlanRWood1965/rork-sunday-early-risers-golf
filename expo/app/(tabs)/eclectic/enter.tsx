@@ -20,9 +20,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, saveDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
-import { CourseHole, eclecticKeys, submitRound, useEclecticConfig, useLastCourseHandicap } from '@/services/eclectic';
+import { CourseHole, eclecticKeys, submitRound, useAllowancePct, useEclecticConfig, useLastCourseHandicap } from '@/services/eclectic';
 import { confirmAsync } from '@/utils/dialogs';
 import {
+  allowanceHelpText,
   clamp,
   formatRoundDate,
   isOfflineError,
@@ -87,6 +88,9 @@ export default function EnterRoundScreen() {
   const { userId } = useEclecticAuth();
   const config = useEclecticConfig();
   const lastCH = useLastCourseHandicap();
+  // Display-only allowance percentage, shown in help text. Not used for shots:
+  // the per-round shot count below still comes from settings via roundShots().
+  const allowancePctQuery = useAllowancePct();
 
   const holes: CourseHole[] = useMemo(
     () => [...(config.data?.holes ?? [])].sort((a, b) => a.hole - b.hole),
@@ -274,7 +278,7 @@ export default function EnterRoundScreen() {
                 <Text style={[styles.reviewCell, styles.rcHole]}>{p.hole.hole}</Text>
                 <Text style={[styles.reviewCellMuted, styles.rcNum]}>{p.hole.par}</Text>
                 <Text style={[styles.reviewCellMuted, styles.rcNum]}>{p.hole.stroke_index}</Text>
-                <Text style={[styles.reviewCell, styles.rcNum, p.blank && { color: Colors.gold }]}>{p.blank ? 'WG' : p.gross}</Text>
+                <Text style={[styles.reviewCell, styles.rcNum, p.blank && { color: Colors.gold }]}>{p.blank ? '–' : p.gross}</Text>
                 <Text style={[styles.reviewCellMuted, styles.rcNum]}>{p.blank ? '–' : p.shots}</Text>
                 <Text
                   style={[
@@ -285,7 +289,7 @@ export default function EnterRoundScreen() {
                     p.blank && { color: Colors.gold },
                   ]}
                 >
-                  {p.blank ? 'WG' : p.net}
+                  {p.blank ? '–' : p.net}
                 </Text>
               </View>
             ))}
@@ -385,7 +389,9 @@ export default function EnterRoundScreen() {
           />
           <StepBtn onPress={() => stepHandicap(1)} disabled={ch !== null && ch >= MAX_HANDICAP} icon="plus" />
         </View>
-        <Text style={styles.note}>Enter your course handicap for today. You get 50% of it, rounded up.</Text>
+        <Text style={styles.note}>
+          Enter your course handicap for today. {allowanceHelpText(allowancePctQuery.data)}
+        </Text>
         {ch === null && handicap !== '' ? (
           <Text style={[styles.note, { color: Colors.error }]}>Use a whole number from −5 to 60.</Text>
         ) : null}
@@ -395,7 +401,9 @@ export default function EnterRoundScreen() {
         </View>
 
         <View style={styles.wgHint}>
-          <Text style={styles.wgHintText}>Played to a winter green? Tap WG so the hole doesn't count.</Text>
+          <Text style={styles.wgHintText}>
+            Tap Skip for any hole you didn’t play to the main green (e.g. a winter green). Skipped holes don’t count.
+          </Text>
         </View>
 
         {perHole.map((p, i) => (
@@ -530,9 +538,9 @@ const HoleRow = memo(function HoleRow({ index, hole, gross, net, shots, blank, o
       <TouchableOpacity
         style={[styles.wgBtn, blank && styles.wgBtnOn]}
         onPress={() => onToggleWg(index)}
-        testID={`hole-wg-${hole.hole}`}
+        testID={`hole-skip-${hole.hole}`}
       >
-        <Text style={[styles.wgText, blank && styles.wgTextOn]}>WG</Text>
+        <Text style={[styles.wgText, blank && styles.wgTextOn]}>Skip</Text>
       </TouchableOpacity>
 
       <View style={[styles.stepper, blank && { opacity: 0.3 }]}>
@@ -655,7 +663,7 @@ const styles = StyleSheet.create({
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.gold },
   dotGiven: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: Colors.error },
   wgBtn: {
-    width: 48,
+    width: 56,
     height: 48,
     borderRadius: 12,
     borderWidth: 1.5,

@@ -90,6 +90,29 @@ export const fetchMemberRounds = async (memberId: string) =>
     a.played_on < b.played_on ? 1 : a.played_on > b.played_on ? -1 : 0
   );
 export const fetchLastCourseHandicap = () => rpc<number | null>('my_last_course_handicap');
+
+/**
+ * Current handicap allowance percentage for DISPLAY only.
+ * Comes from eclectic_allowance_pct; never used to calculate shots.
+ * Returns null-handling to callers via a thrown EclecticError so the UI
+ * can fall back to text without a figure.
+ */
+export async function fetchAllowancePct(): Promise<number> {
+  const data = await rpc<unknown>('eclectic_allowance_pct');
+  let v: unknown = data;
+  if (Array.isArray(v)) v = v[0];
+  if (v !== null && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    v = o.allowance_pct ?? o.pct ?? o.value ?? o.allowance ?? null;
+    if (Array.isArray(v)) v = v[0];
+  }
+  const n = Number(v);
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new EclecticError('eclectic_allowance_pct returned no usable percentage.');
+  }
+  // The RPC returns an integer percentage; tolerate a fraction-style value.
+  return Math.round(n < 1 ? n * 100 : n);
+}
 export const fetchGrossExport = async () => (await rpc<GrossExportRow[] | null>('admin_gross_export')) ?? [];
 
 // ---- Writes (RPC only) ----
@@ -154,6 +177,7 @@ export const eclecticKeys = {
   card: (id: string) => ['eclectic', 'card', id] as const,
   rounds: (id: string) => ['eclectic', 'rounds', id] as const,
   lastHandicap: ['eclectic', 'lastHandicap'] as const,
+  allowancePct: ['eclectic', 'allowancePct'] as const,
   all: ['eclectic'] as const,
 };
 
@@ -194,6 +218,17 @@ export function useMemberRounds(memberId: string | null | undefined) {
     queryKey: eclecticKeys.rounds(memberId ?? ''),
     queryFn: () => fetchMemberRounds(memberId ?? ''),
     enabled: !!memberId,
+  });
+}
+
+export function useAllowancePct(enabled = true) {
+  return useQuery({
+    queryKey: eclecticKeys.allowancePct,
+    queryFn: fetchAllowancePct,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: true,
+    enabled,
   });
 }
 

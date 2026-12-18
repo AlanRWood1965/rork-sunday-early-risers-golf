@@ -18,7 +18,7 @@ import SignIn from '@/components/eclectic/SignIn';
 import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
-import { LeaderboardRow, useEclecticSettings, useLeaderboard } from '@/services/eclectic';
+import { LeaderboardRow, useAllowancePct, useEclecticSettings, useLeaderboard } from '@/services/eclectic';
 import { confirmAsync, showMessage } from '@/utils/dialogs';
 import { formatLongDate, formatSeasonRange, formatToPar, isBetweenISO, londonTodayISO } from '@/utils/eclectic';
 
@@ -70,6 +70,7 @@ function Leaderboard() {
   const { userId, isAdmin, signOut } = useEclecticAuth();
   const settingsQuery = useEclecticSettings();
   const board = useLeaderboard();
+  const allowancePctQuery = useAllowancePct();
   const flash = useEclecticFlash();
   const [draft, setDraft] = useState<EclecticDraft | null>(null);
 
@@ -80,6 +81,7 @@ function Leaderboard() {
       // eclectic_settings as it currently stands, and the board must be fresh.
       settingsQuery.refetch();
       board.refetch();
+      allowancePctQuery.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId])
   );
@@ -342,10 +344,11 @@ function Leaderboard() {
         contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={
           <RefreshControl
-            refreshing={board.isRefetching}
+            refreshing={board.isRefetching || allowancePctQuery.isRefetching}
             onRefresh={() => {
               board.refetch();
               settingsQuery.refetch();
+              allowancePctQuery.refetch();
             }}
             tintColor={Colors.gold}
           />
