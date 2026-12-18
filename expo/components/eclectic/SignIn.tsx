@@ -156,20 +156,6 @@ export default function SignIn() {
                 <Text style={styles.primaryBtnText}>Send me a code</Text>
               )}
             </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.lowKeyLinkBtn}
-              onPress={() => {
-                setStep('password');
-                setError(null);
-                setInfo(null);
-                clearNotice();
-              }}
-              disabled={busy || checking}
-              activeOpacity={0.7}
-              testID="signin-to-password"
-            >
-              <Text style={styles.lowKeyLinkText}>Sign in with password</Text>
-            </TouchableOpacity>
           </View>
         ) : step === 'password' ? (
           <View style={styles.card}>
@@ -237,7 +223,7 @@ export default function SignIn() {
               activeOpacity={0.7}
               testID="signin-to-code"
             >
-              <Text style={styles.lowKeyLinkText}>Use an email code instead</Text>
+              <Text style={styles.lowKeyLinkText}>Back</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -294,6 +280,25 @@ export default function SignIn() {
             </View>
           </View>
         )}
+
+        {step !== 'password' ? (
+          <TouchableOpacity
+            style={styles.reviewerLinkBtn}
+            onPress={() => {
+              setStep('password');
+              setError(null);
+              setInfo(null);
+              clearNotice();
+            }}
+            disabled={busy || checking}
+            activeOpacity={0.7}
+            testID="signin-to-password"
+            accessibilityRole="link"
+            accessibilityLabel="Reviewer sign-in"
+          >
+            <Text style={styles.reviewerLinkText}>Reviewer sign-in</Text>
+          </TouchableOpacity>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -349,6 +354,8 @@ const styles = StyleSheet.create({
   passwordLabel: { marginTop: 16 },
   lowKeyLinkBtn: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, marginTop: 10 },
   lowKeyLinkText: { color: Colors.textSecondary, fontSize: 14, fontWeight: '600' },
+  reviewerLinkBtn: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: 8, marginTop: 24 },
+  reviewerLinkText: { color: Colors.textMuted, fontSize: 12, fontWeight: '500' },
   linkRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   linkBtn: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
   linkText: { color: Colors.gold, fontSize: 16, fontWeight: '600' },
