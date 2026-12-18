@@ -18,19 +18,33 @@ import SignIn from '@/components/eclectic/SignIn';
 import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
 import { clearDraft, EclecticDraft, loadDraft, useEclecticFlash } from '@/hooks/useEclecticDraft';
-import { LeaderboardRow, useAllowancePct, useEclecticSettings, useLeaderboard } from '@/services/eclectic';
+import { useAllowancePct, useEclecticSettings, useGrossLeaderboard, useLeaderboard } from '@/services/eclectic';
 import { confirmAsync, showMessage } from '@/utils/dialogs';
 import { formatLongDate, formatSeasonRange, formatToPar, isBetweenISO, londonTodayISO } from '@/utils/eclectic';
 
 const COUNTBACK_MESSAGE = 'Level on net. Split on countback: back nine, last six, last three, 18th.';
+const COUNTBACK_MESSAGE_GROSS = 'Level on gross. Split on countback: back nine, last six, last three, 18th.';
+
+type BoardMode = 'net' | 'gross';
+
+interface DisplayRow {
+  place: number;
+  member_id: string;
+  full_name: string;
+  rounds_played: number;
+  holes_completed: number;
+  total: number | null;
+  toPar: number | null;
+  decided_on_countback?: boolean | null;
+}
 
 /** A place is shared only when the row directly above or below has the same place value. */
-function isSharedPlace(rows: LeaderboardRow[], i: number): boolean {
+function isSharedPlace(rows: DisplayRow[], i: number): boolean {
   const p = rows[i].place;
   return (i > 0 && rows[i - 1].place === p) || (i < rows.length - 1 && rows[i + 1].place === p);
 }
 
-function placeLabel(rows: LeaderboardRow[], i: number): string {
+function placeLabel(rows: DisplayRow[], i: number): string {
   const p = rows[i].place;
   return isSharedPlace(rows, i) ? `=${p}` : `${p}`;
 }
@@ -69,7 +83,11 @@ function Leaderboard() {
   const insets = useSafeAreaInsets();
   const { userId, isAdmin, signOut } = useEclecticAuth();
   const settingsQuery = useEclecticSettings();
-  const board = useLeaderboard();
+  // Default to Net; the choice is remembered in memory while the app stays open.
+  const [boardMode, setBoardMode] = useState<BoardMode>('net');
+  const netBoard = useLeaderboard(boardMode === 'net');
+  const grossBoard = useGrossLeaderboard(boardMode === 'gross');
+  const board = boardMode === 'net' ? netBoard : grossBoard;
   const allowancePctQuery = useAllowancePct();
   const flash = useEclecticFlash();
   const [draft, setDraft] = useState<EclecticDraft | null>(null);
@@ -80,7 +98,8 @@ function Leaderboard() {
       // Tabs stay mounted, so refetch on every focus: season dates must reflect
       // eclectic_settings as it currently stands, and the board must be fresh.
       settingsQuery.refetch();
-      board.refetch();
+      netBoard.refetch();
+      grossBoard.refetch();
       allowancePctQuery.refetch();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [userId])
@@ -102,7 +121,30 @@ function Leaderboard() {
   const seasonOver = !!settings && today > settings.season_end;
   const seasonNotStarted = !!settings && today < settings.season_start;
   const settingsError = settingsQuery.error?.message ?? null;
-  const rows = useMemo(() => board.data ?? [], [board.data]);
+  const rows: DisplayRow[] = useMemo(() => {
+    if (boardMode === 'net') {
+      return (netBoard.data ?? []).map((r) => ({
+        place: r.place,
+        member_id: r.member_id,
+        full_name: r.full_name,
+        rounds_played: r.rounds_played,
+        holes_completed: r.holes_completed,
+        total: r.net_total,
+        toPar: r.net_to_par,
+        decided_on_countback: r.decided_on_countback,
+      }));
+    }
+    return (grossBoard.data ?? []).map((r) => ({
+      place: r.place,
+      member_id: r.member_id,
+      full_name: r.full_name,
+      rounds_played: r.rounds_played,
+      holes_completed: r.holes_completed,
+      total: r.gross_total,
+      toPar: r.gross_to_par,
+      decided_on_countback: r.decided_on_countback,
+    }));
+  }, [boardMode, netBoard.data, grossBoard.data]);
 
   const tap = () => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -144,7 +186,7 @@ function Leaderboard() {
         <Text style={styles.kicker}>SUNDAY EARLY RISERS · KILLERMONT</Text>
         <Text style={styles.title}>Eclectic {year}</Text>
         <Text style={styles.subtitle}>
-          {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Net, lowest first
+          {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Lowest first
         </Text>
 
 
@@ -186,7 +228,38 @@ function Leaderboard() {
         ) : null}
       </LinearGradient>
 
-      <Text style={styles.leaderboardHeading}>Leaderboard</Text>
+      <View style={styles.boardSwitch}>
+        <TouchableOpacity
+          style={[styles.boardSwitchBtn, boardMode === 'net' && styles.boardSwitchBtnActive]}
+          activeOpacity={0.85}
+          onPress={() => {
+            tap();
+            setBoardMode('net');
+          }}
+          testID="eclectic-board-net"
+          accessibilityRole="button"
+          accessibilityState={{ selected: boardMode === 'net' }}
+          accessibilityLabel="Net Leaderboard"
+        >
+          <Text style={[styles.boardSwitchText, boardMode === 'net' && styles.boardSwitchTextActive]}>Net Leaderboard</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.boardSwitchBtn, boardMode === 'gross' && styles.boardSwitchBtnActive]}
+          activeOpacity={0.85}
+          onPress={() => {
+            tap();
+            setBoardMode('gross');
+          }}
+          testID="eclectic-board-gross"
+          accessibilityRole="button"
+          accessibilityState={{ selected: boardMode === 'gross' }}
+          accessibilityLabel="Gross Leaderboard"
+        >
+          <Text style={[styles.boardSwitchText, boardMode === 'gross' && styles.boardSwitchTextActive]}>Gross Leaderboard</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.leaderboardHeading}>{boardMode === 'net' ? 'Net Leaderboard' : 'Gross Leaderboard'}</Text>
 
       {flash.message ? (
         <TouchableOpacity style={styles.flash} onPress={flash.clear} activeOpacity={0.9}>
@@ -229,7 +302,7 @@ function Leaderboard() {
         <View style={styles.colHeader}>
           <Text style={[styles.colText, { width: 46 }]}>POS</Text>
           <Text style={[styles.colText, { flex: 1 }]}>PLAYER</Text>
-          <Text style={[styles.colText, { width: 104, textAlign: 'right' }]}>NET</Text>
+          <Text style={[styles.colText, { width: 104, textAlign: 'right' }]}>{boardMode === 'net' ? 'NET' : 'GROSS'}</Text>
           <Text style={[styles.colText, { width: 52, textAlign: 'right' }]}>PAR</Text>
           <View style={{ width: 22 }} />
         </View>
@@ -237,9 +310,9 @@ function Leaderboard() {
     </View>
   );
 
-  const renderItem = ({ item, index }: { item: LeaderboardRow; index: number }) => {
+  const renderItem = ({ item, index }: { item: DisplayRow; index: number }) => {
     const mine = item.member_id === userId;
-    const toPar = item.net_to_par;
+    const toPar = item.toPar;
     const sharedPlace = isSharedPlace(rows, index);
     const showCountback = !!item.decided_on_countback && !sharedPlace;
     return (
@@ -250,7 +323,7 @@ function Leaderboard() {
           tap();
           router.push({
             pathname: '/eclectic/player/[memberId]',
-            params: { memberId: item.member_id, name: item.full_name },
+            params: { memberId: item.member_id, name: item.full_name, board: boardMode },
           });
         }}
         testID={`leaderboard-row-${index}`}
@@ -275,7 +348,7 @@ function Leaderboard() {
           </View>
         </View>
         <View style={styles.netCol}>
-          <Text style={styles.netTotal}>{item.net_total ?? '–'}</Text>
+          <Text style={styles.netTotal}>{item.total ?? '–'}</Text>
           {showCountback ? (
             <TouchableOpacity
               style={styles.countbackTag}
@@ -284,7 +357,7 @@ function Leaderboard() {
               onPress={(e) => {
                 e?.stopPropagation?.();
                 tap();
-                showMessage('Countback', COUNTBACK_MESSAGE);
+                showMessage('Countback', boardMode === 'net' ? COUNTBACK_MESSAGE : COUNTBACK_MESSAGE_GROSS);
               }}
               testID={`leaderboard-countback-${index}`}
               accessibilityRole="button"
@@ -432,6 +505,28 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   flashText: { color: '#b9f0bb', fontSize: 16, fontWeight: '700' },
+  boardSwitch: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    marginTop: 18,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.cardBorder,
+    backgroundColor: Colors.cardGreen,
+    padding: 4,
+    gap: 4,
+  },
+  boardSwitchBtn: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  boardSwitchBtnActive: { backgroundColor: Colors.gold },
+  boardSwitchText: { color: Colors.textSecondary, fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  boardSwitchTextActive: { color: Colors.darkGreen },
   leaderboardHeading: {
     color: Colors.gold,
     fontSize: 28,
@@ -439,7 +534,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     textAlign: 'center',
     paddingHorizontal: 16,
-    paddingTop: 22,
+    paddingTop: 14,
     paddingBottom: 4,
   },
   draftBox: {

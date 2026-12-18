@@ -35,6 +35,29 @@ export interface LeaderboardRow {
   decided_on_countback?: boolean | null;
 }
 
+export interface GrossLeaderboardRow {
+  place: number;
+  member_id: string;
+  full_name: string;
+  rounds_played: number;
+  holes_completed: number;
+  gross_total: number | null;
+  gross_to_par: number | null;
+  back_nine?: number | null;
+  last_six?: number | null;
+  last_three?: number | null;
+  last_hole?: number | null;
+  decided_on_countback?: boolean | null;
+}
+
+export interface GrossCardRow {
+  hole: number;
+  par: number;
+  stroke_index: number;
+  best_gross: number | null;
+  achieved_on: string | null;
+}
+
 export interface CardRow {
   hole: number;
   par: number;
@@ -83,8 +106,13 @@ async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
 export const isMember = () => rpc<boolean>('is_member');
 export const isAdmin = () => rpc<boolean>('is_admin');
 export const fetchLeaderboard = async () => (await rpc<LeaderboardRow[] | null>('eclectic_leaderboard')) ?? [];
+// Gross board mirrors the net board server-side; display order is never re-sorted here.
+export const fetchGrossLeaderboard = async () =>
+  (await rpc<GrossLeaderboardRow[] | null>('eclectic_gross_leaderboard')) ?? [];
 export const fetchCard = async (memberId: string) =>
   ((await rpc<CardRow[] | null>('eclectic_card', { p_member_id: memberId })) ?? []).sort((a, b) => a.hole - b.hole);
+export const fetchGrossCard = async (memberId: string) =>
+  ((await rpc<GrossCardRow[] | null>('eclectic_gross_card', { p_member_id: memberId })) ?? []).sort((a, b) => a.hole - b.hole);
 export const fetchMemberRounds = async (memberId: string) =>
   ((await rpc<MemberRound[] | null>('member_rounds', { p_member_id: memberId })) ?? []).sort((a, b) =>
     a.played_on < b.played_on ? 1 : a.played_on > b.played_on ? -1 : 0
@@ -174,7 +202,9 @@ export const eclecticKeys = {
   config: ['eclectic', 'config'] as const,
   settings: ['eclectic', 'settings'] as const,
   leaderboard: ['eclectic', 'leaderboard'] as const,
+  grossLeaderboard: ['eclectic', 'grossLeaderboard'] as const,
   card: (id: string) => ['eclectic', 'card', id] as const,
+  grossCard: (id: string) => ['eclectic', 'grossCard', id] as const,
   rounds: (id: string) => ['eclectic', 'rounds', id] as const,
   lastHandicap: ['eclectic', 'lastHandicap'] as const,
   allowancePct: ['eclectic', 'allowancePct'] as const,
@@ -209,8 +239,24 @@ export function useLeaderboard(enabled = true) {
   return useQuery({ queryKey: eclecticKeys.leaderboard, queryFn: fetchLeaderboard, enabled });
 }
 
-export function useCard(memberId: string) {
-  return useQuery({ queryKey: eclecticKeys.card(memberId), queryFn: () => fetchCard(memberId), enabled: !!memberId });
+export function useGrossLeaderboard(enabled = true) {
+  return useQuery({ queryKey: eclecticKeys.grossLeaderboard, queryFn: fetchGrossLeaderboard, enabled });
+}
+
+export function useCard(memberId: string, enabled = true) {
+  return useQuery({
+    queryKey: eclecticKeys.card(memberId),
+    queryFn: () => fetchCard(memberId),
+    enabled: !!memberId && enabled,
+  });
+}
+
+export function useGrossCard(memberId: string, enabled = true) {
+  return useQuery({
+    queryKey: eclecticKeys.grossCard(memberId),
+    queryFn: () => fetchGrossCard(memberId),
+    enabled: !!memberId && enabled,
+  });
 }
 
 export function useMemberRounds(memberId: string | null | undefined) {

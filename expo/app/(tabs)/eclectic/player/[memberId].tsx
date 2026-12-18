@@ -12,7 +12,17 @@ import {
 } from 'react-native';
 import Colors from '@/constants/colors';
 import { useEclecticAuth } from '@/hooks/useEclecticAuth';
-import { CardRow, MemberRound, useCard, useEclecticConfig, useLeaderboard, useMemberRounds } from '@/services/eclectic';
+import {
+  CardRow,
+  GrossCardRow,
+  MemberRound,
+  useCard,
+  useEclecticConfig,
+  useGrossCard,
+  useGrossLeaderboard,
+  useLeaderboard,
+  useMemberRounds,
+} from '@/services/eclectic';
 import { formatRoundDate, formatToPar } from '@/utils/eclectic';
 
 function netColour(net: number | null, par: number): string {
@@ -22,43 +32,92 @@ function netColour(net: number | null, par: number): string {
   return Colors.white;
 }
 
-function sum(rows: CardRow[]): number | null {
-  const scored = rows.filter((r) => r.best_net !== null);
+/** Normalised card cell shared by the net and gross eclectic cards. */
+interface DisplayCardRow {
+  hole: number;
+  par: number;
+  stroke_index: number;
+  best: number | null;
+  achieved_on: string | null;
+}
+
+function sum(rows: DisplayCardRow[]): number | null {
+  const scored = rows.filter((r) => r.best !== null);
   if (!scored.length) return null;
-  return scored.reduce((a, r) => a + (r.best_net ?? 0), 0);
+  return scored.reduce((a, r) => a + (r.best ?? 0), 0);
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Short achieved date for a card cell, e.g. 2027-05-02 → "2 May". */
+function shortDate(iso: string | null): string {
+  if (!iso) return '–';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  const month = MONTHS[Number(m[2]) - 1];
+  return month ? `${Number(m[3])} ${month}` : iso;
 }
 
 export default function PlayerScreen() {
-  const { memberId, name } = useLocalSearchParams<{ memberId: string; name?: string }>();
+  const { memberId, name, board: boardParam } = useLocalSearchParams<{
+    memberId: string;
+    name?: string;
+    board?: string;
+  }>();
+  const isGross = boardParam === 'gross';
   const id = String(memberId ?? '');
   const { userId } = useEclecticAuth();
-  const card = useCard(id);
+  const netCard = useCard(id, !isGross);
+  const grossCard = useGrossCard(id, isGross);
+  const card = isGross ? grossCard : netCard;
   const rounds = useMemberRounds(id);
-  const board = useLeaderboard();
+  const netBoard = useLeaderboard(!isGross);
+  const grossBoard = useGrossLeaderboard(isGross);
   const config = useEclecticConfig();
   const isOwn = id === userId;
 
-  const row = board.data?.find((r) => r.member_id === id);
+  const row = isGross
+    ? grossBoard.data?.find((r) => r.member_id === id)
+    : netBoard.data?.find((r) => r.member_id === id);
   const displayName = row?.full_name ?? name ?? 'Player';
 
-  const cardRows = useMemo<CardRow[]>(() => {
-    if (card.data && card.data.length) return card.data;
+  const cardRows = useMemo<DisplayCardRow[]>(() => {
+    const source: (CardRow | GrossCardRow)[] | undefined = card.data;
+    if (source && source.length) {
+      return source.map((r) =>
+        isGross
+          ? {
+              hole: r.hole,
+              par: r.par,
+              stroke_index: r.stroke_index,
+              best: (r as GrossCardRow).best_gross,
+              achieved_on: r.achieved_on,
+            }
+          : {
+              hole: r.hole,
+              par: r.par,
+              stroke_index: r.stroke_index,
+              best: (r as CardRow).best_net,
+              achieved_on: r.achieved_on,
+            }
+      );
+    }
     // Fall back to the cached course so the grid still draws.
-    return (config.data?.holes ?? []).map((h) => ({ ...h, best_net: null, achieved_on: null }));
-  }, [card.data, config.data]);
+    return (config.data?.holes ?? []).map((h) => ({ ...h, best: null, achieved_on: null }));
+  }, [card.data, config.data, isGross]);
 
   const front = cardRows.filter((r) => r.hole <= 9);
   const back = cardRows.filter((r) => r.hole >= 10);
-  const holesScored = cardRows.filter((r) => r.best_net !== null).length;
+  const holesScored = cardRows.filter((r) => r.best !== null).length;
   const total = sum(cardRows);
-  const parScored = cardRows.filter((r) => r.best_net !== null).reduce((a, r) => a + r.par, 0);
+  const parScored = cardRows.filter((r) => r.best !== null).reduce((a, r) => a + r.par, 0);
   const toPar = total === null ? null : total - parScored;
 
   const refreshing = card.isRefetching || rounds.isRefetching;
 
   return (
     <>
-      <Stack.Screen options={{ title: displayName }} />
+      <Stack.Screen options={{ title: isGross ? `${displayName}: Gross Eclectic` : displayName }} />
       <ScrollView
         style={styles.container}
         contentContainerStyle={{ paddingBottom: 40 }}
@@ -75,7 +134,9 @@ export default function PlayerScreen() {
       >
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerKicker}>{isOwn ? 'YOUR CARD' : 'ECLECTIC CARD'}</Text>
+            <Text style={styles.headerKicker}>
+              {isGross ? 'GROSS ECLECTIC CARD' : isOwn ? 'YOUR CARD' : 'ECLECTIC CARD'}
+            </Text>
             <Text style={styles.headerName} numberOfLines={2}>
               {displayName}
             </Text>
@@ -86,7 +147,7 @@ export default function PlayerScreen() {
             ) : null}
           </View>
           <View style={styles.totalBox}>
-            <Text style={styles.totalLabel}>NET</Text>
+            <Text style={styles.totalLabel}>{isGross ? 'GROSS' : 'NET'}</Text>
             <Text style={styles.totalValue}>{total ?? '–'}</Text>
             <Text style={styles.totalPar}>{formatToPar(toPar)}</Text>
           </View>
@@ -100,9 +161,9 @@ export default function PlayerScreen() {
           <Text style={styles.errorText}>{card.error?.message}</Text>
         ) : (
           <View style={styles.card}>
-            <HoleRow rows={front} label="Out" />
+            <HoleRow rows={front} label="Out" showDate={isGross} />
             <View style={{ height: 10 }} />
-            <HoleRow rows={back} label="In" />
+            <HoleRow rows={back} label="In" showDate={isGross} />
             <View style={styles.cardFooter}>
               <Text style={styles.cardFooterText}>
                 Out {sum(front) ?? '–'} · In {sum(back) ?? '–'} · Total {total ?? '–'}
@@ -145,7 +206,7 @@ function LegendDot({ colour, label }: { colour: string; label: string }) {
   );
 }
 
-function HoleRow({ rows, label }: { rows: CardRow[]; label: string }) {
+function HoleRow({ rows, label, showDate }: { rows: DisplayCardRow[]; label: string; showDate?: boolean }) {
   return (
     <View>
       <View style={styles.gridRow}>
@@ -153,7 +214,9 @@ function HoleRow({ rows, label }: { rows: CardRow[]; label: string }) {
           <View key={r.hole} style={styles.cell}>
             <Text style={styles.cellHole}>{r.hole}</Text>
             <Text style={styles.cellPar}>P{r.par}</Text>
-            <Text style={[styles.cellNet, { color: netColour(r.best_net, r.par) }]}>{r.best_net ?? '–'}</Text>
+            <Text style={styles.cellSi}>SI{r.stroke_index}</Text>
+            <Text style={[styles.cellNet, { color: netColour(r.best, r.par) }]}>{r.best ?? '–'}</Text>
+            {showDate ? <Text style={styles.cellDate}>{shortDate(r.achieved_on)}</Text> : null}
           </View>
         ))}
       </View>
@@ -164,7 +227,7 @@ function HoleRow({ rows, label }: { rows: CardRow[]; label: string }) {
   );
 }
 
-function RoundItem({ round, isOwn, holes }: { round: MemberRound; isOwn: boolean; holes: CardRow[] }) {
+function RoundItem({ round, isOwn, holes }: { round: MemberRound; isOwn: boolean; holes: DisplayCardRow[] }) {
   const [open, setOpen] = useState(false);
   const showGross = isOwn && !!round.gross_scores;
 
@@ -262,7 +325,9 @@ const styles = StyleSheet.create({
   },
   cellHole: { color: Colors.gold, fontSize: 12, fontWeight: '800' },
   cellPar: { color: Colors.textMuted, fontSize: 10, fontWeight: '600', marginTop: 1 },
+  cellSi: { color: Colors.textMuted, fontSize: 9, fontWeight: '600' },
   cellNet: { fontSize: 20, fontWeight: '800', marginTop: 2 },
+  cellDate: { color: Colors.textMuted, fontSize: 9, fontWeight: '600', marginTop: 1, textAlign: 'center' },
   gridLabel: { color: Colors.textSecondary, fontSize: 13, fontWeight: '700', textAlign: 'right', marginTop: 4 },
   cardFooter: {
     flexDirection: 'row',
