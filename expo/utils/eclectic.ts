@@ -14,9 +14,9 @@ export function normaliseAllowance(pct: number | null | undefined): number {
 /** Display-only help text for the allowance percentage. Never used to calculate shots. */
 export function allowanceHelpText(pct: number | null | undefined): string {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) {
-    return 'You get a percentage of your course handicap, rounded to the nearest shot.';
+    return 'You get a percentage of your course handicap.';
   }
-  return `You get ${pct}% of your course handicap, rounded to the nearest shot.`;
+  return `You get ${pct}% of your course handicap.`;
 }
 
 /**
