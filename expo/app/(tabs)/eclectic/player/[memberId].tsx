@@ -134,9 +134,7 @@ export default function PlayerScreen() {
       >
         <View style={styles.header}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerKicker}>
-              {isGross ? 'GROSS ECLECTIC CARD' : isOwn ? 'YOUR CARD' : 'ECLECTIC CARD'}
-            </Text>
+            <Text style={styles.headerKicker}>{isGross ? 'GROSS ECLECTIC CARD' : 'NET ECLECTIC CARD'}</Text>
             <Text style={styles.headerName} numberOfLines={2}>
               {displayName}
             </Text>
