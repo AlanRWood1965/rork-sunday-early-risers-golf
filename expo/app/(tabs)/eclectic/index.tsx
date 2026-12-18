@@ -202,9 +202,9 @@ function Leaderboard() {
             {seasonCountdownText(today, settings.season_start, settings.season_end)}
           </Text>
         ) : null}
-        <Text style={styles.subtitle}>
-          {settings ? `${formatSeasonRange(settings.season_start, settings.season_end)} · ` : ''}Lowest first
-        </Text>
+        {settings ? (
+          <Text style={styles.subtitle}>{formatSeasonRange(settings.season_start, settings.season_end)}</Text>
+        ) : null}
 
 
         {/* Season action: depends only on today's date vs eclectic_settings,
