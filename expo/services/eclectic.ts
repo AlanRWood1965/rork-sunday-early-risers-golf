@@ -74,6 +74,7 @@ export interface MemberRound {
   holes_played: number;
   net_scores: (number | null)[];
   net_total: number | null;
+  gross_total?: number | null;
   gross_scores: (number | null)[] | null;
   editable: boolean;
 }

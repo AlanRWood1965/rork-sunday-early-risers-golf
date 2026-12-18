@@ -187,7 +187,7 @@ export default function PlayerScreen() {
           <Text style={styles.emptyText}>No rounds entered yet.</Text>
         ) : (
           (rounds.data ?? []).map((r) => (
-            <RoundItem key={r.round_id} round={r} isOwn={isOwn} holes={cardRows} />
+            <RoundItem key={r.round_id} round={r} isOwn={isOwn} isGross={isGross} holes={cardRows} />
           ))
         )}
       </ScrollView>
@@ -225,23 +225,46 @@ function HoleRow({ rows, label, showDate }: { rows: DisplayCardRow[]; label: str
   );
 }
 
-function RoundItem({ round, isOwn, holes }: { round: MemberRound; isOwn: boolean; holes: DisplayCardRow[] }) {
+function RoundItem({
+  round,
+  isOwn,
+  isGross,
+  holes,
+}: {
+  round: MemberRound;
+  isOwn: boolean;
+  isGross: boolean;
+  holes: DisplayCardRow[];
+}) {
   const [open, setOpen] = useState(false);
   const showGross = isOwn && !!round.gross_scores;
+  // On the gross card the round header reads GROSS, with no CH/Shots line.
+  // The gross total comes from the server's gross scores for the round when
+  // they are returned; other players' gross hole-by-hole scores may not be.
+  const grossTotal: number | null = round.gross_total ?? (
+    round.gross_scores
+      ? round.gross_scores.reduce<number | null>((acc, g) => (g === null ? acc : (acc ?? 0) + g), null)
+      : null
+  );
+  const grossScoresAvailable = !!round.gross_scores;
 
   return (
     <View style={styles.round}>
       <TouchableOpacity style={styles.roundHead} onPress={() => setOpen((o) => !o)} activeOpacity={0.75}>
         <View style={{ flex: 1 }}>
           <Text style={styles.roundDate}>{formatRoundDate(round.played_on)}</Text>
-          <Text style={styles.roundMeta}>
-            CH {round.course_handicap} · Shots: {round.allowance}
-            {round.holes_played < 18 ? ` · ${round.holes_played} holes` : ''}
-          </Text>
+          {isGross ? (
+            round.holes_played < 18 ? <Text style={styles.roundMeta}>{round.holes_played} holes</Text> : null
+          ) : (
+            <Text style={styles.roundMeta}>
+              CH {round.course_handicap} · Shots: {round.allowance}
+              {round.holes_played < 18 ? ` · ${round.holes_played} holes` : ''}
+            </Text>
+          )}
         </View>
         <View style={{ alignItems: 'flex-end', marginRight: 8 }}>
-          <Text style={styles.roundNetLabel}>NET</Text>
-          <Text style={styles.roundNet}>{round.net_total ?? '–'}</Text>
+          <Text style={styles.roundNetLabel}>{isGross ? 'GROSS' : 'NET'}</Text>
+          <Text style={styles.roundNet}>{isGross ? grossTotal ?? '–' : round.net_total ?? '–'}</Text>
         </View>
         {open ? <ChevronUp size={22} color={Colors.textMuted} /> : <ChevronDown size={22} color={Colors.textMuted} />}
       </TouchableOpacity>
@@ -257,26 +280,32 @@ function RoundItem({ round, isOwn, holes }: { round: MemberRound; isOwn: boolean
 
       {open ? (
         <View style={styles.roundBody}>
-          {[0, 9].map((start) => (
-            <View key={start} style={{ marginBottom: 8 }}>
-              <View style={styles.gridRow}>
-                {Array.from({ length: 9 }, (_, i) => start + i).map((i) => {
-                  const net = round.net_scores?.[i] ?? null;
-                  const par = holes[i]?.par ?? 4;
-                  return (
-                    <View key={i} style={styles.smallCell}>
-                      <Text style={styles.cellHole}>{i + 1}</Text>
-                      <Text style={[styles.smallNet, { color: netColour(net, par) }]}>{net ?? '–'}</Text>
-                      {showGross ? (
-                        <Text style={styles.smallGross}>{round.gross_scores?.[i] ?? '–'}</Text>
-                      ) : null}
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
-          {showGross ? <Text style={styles.grossNote}>Top: net · Bottom: your gross</Text> : null}
+          {isGross && !grossScoresAvailable ? (
+            <Text style={styles.grossNote}>Gross hole-by-hole scores aren’t available for this round.</Text>
+          ) : (
+            <>
+              {[0, 9].map((start) => (
+                <View key={start} style={{ marginBottom: 8 }}>
+                  <View style={styles.gridRow}>
+                    {Array.from({ length: 9 }, (_, i) => start + i).map((i) => {
+                      const score = isGross ? round.gross_scores?.[i] ?? null : round.net_scores?.[i] ?? null;
+                      const par = holes[i]?.par ?? 4;
+                      return (
+                        <View key={i} style={styles.smallCell}>
+                          <Text style={styles.cellHole}>{i + 1}</Text>
+                          <Text style={[styles.smallNet, { color: netColour(score, par) }]}>{score ?? '–'}</Text>
+                          {!isGross && showGross ? (
+                            <Text style={styles.smallGross}>{round.gross_scores?.[i] ?? '–'}</Text>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
+              {!isGross && showGross ? <Text style={styles.grossNote}>Top: net · Bottom: your gross</Text> : null}
+            </>
+          )}
         </View>
       ) : null}
     </View>
