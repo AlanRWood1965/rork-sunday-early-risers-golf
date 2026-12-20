@@ -159,9 +159,9 @@ export default function PlayerScreen() {
           <Text style={styles.errorText}>{card.error?.message}</Text>
         ) : (
           <View style={styles.card}>
-            <HoleRow rows={front} label="Out" showDate={isGross} />
+            <HoleRow rows={front} label="Out" />
             <View style={{ height: 10 }} />
-            <HoleRow rows={back} label="In" showDate={isGross} />
+            <HoleRow rows={back} label="In" />
             <View style={styles.cardFooter}>
               <Text style={styles.cardFooterText}>
                 Out {sum(front) ?? '–'} · In {sum(back) ?? '–'} · Total {total ?? '–'}
@@ -204,7 +204,7 @@ function LegendDot({ colour, label }: { colour: string; label: string }) {
   );
 }
 
-function HoleRow({ rows, label, showDate }: { rows: DisplayCardRow[]; label: string; showDate?: boolean }) {
+function HoleRow({ rows, label }: { rows: DisplayCardRow[]; label: string }) {
   return (
     <View>
       <View style={styles.gridRow}>
@@ -214,7 +214,7 @@ function HoleRow({ rows, label, showDate }: { rows: DisplayCardRow[]; label: str
             <Text style={styles.cellPar}>P{r.par}</Text>
             <Text style={styles.cellSi}>SI{r.stroke_index}</Text>
             <Text style={[styles.cellNet, { color: netColour(r.best, r.par) }]}>{r.best ?? '–'}</Text>
-            {showDate ? <Text style={styles.cellDate}>{shortDate(r.achieved_on)}</Text> : null}
+            <Text style={styles.cellDate}>{shortDate(r.achieved_on)}</Text>
           </View>
         ))}
       </View>
