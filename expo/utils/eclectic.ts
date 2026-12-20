@@ -169,12 +169,19 @@ export function lastSundayOnOrBefore(iso: string): string {
 }
 
 /** Every Sunday in the season, none later than today, newest first. */
-export function selectableSundays(seasonStart: string, seasonEnd: string, today: string): string[] {
+export function selectableSundays(
+  seasonStart: string,
+  seasonEnd: string,
+  today: string,
+  closedDates?: Iterable<string>
+): string[] {
+  const closed = closedDates ? new Set(closedDates) : null;
   const upper = today < seasonEnd ? today : seasonEnd;
   const out: string[] = [];
   const d = parseISODate(lastSundayOnOrBefore(upper));
   while (toISODate(d) >= seasonStart) {
-    out.push(toISODate(d));
+    const iso = toISODate(d);
+    if (!closed || !closed.has(iso)) out.push(iso);
     d.setDate(d.getDate() - 7);
   }
   return out;

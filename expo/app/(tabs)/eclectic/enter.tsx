@@ -100,7 +100,16 @@ export default function EnterRoundScreen() {
   const allowance = settings?.allowance_pct ?? 0.5;
   const today = londonTodayISO();
 
+  const closedDates = useMemo(() => new Set(settings?.closed_dates ?? []), [settings]);
+  // Sundays that can actually be picked: season Sundays up to today, minus any
+  // the course is closed (eclectic_settings.closed_dates).
   const sundays = useMemo(() => {
+    if (!settings) return [];
+    return selectableSundays(settings.season_start, settings.season_end, today, closedDates);
+  }, [settings, today, closedDates]);
+  // Every season Sunday up to today, including closed ones, for showing them
+  // greyed out in the picker.
+  const allSundays = useMemo(() => {
     if (!settings) return [];
     return selectableSundays(settings.season_start, settings.season_end, today);
   }, [settings, today]);
@@ -119,13 +128,15 @@ export default function EnterRoundScreen() {
   const initRef = useRef(false);
 
   const applyDraft = useCallback((d: EclecticDraft) => {
-    setPlayedOn(d.playedOn);
+    // A saved draft may point at a Sunday that has since been marked closed;
+    // never restore a closed date as the selected round date.
+    setPlayedOn(closedDates.has(d.playedOn) ? sundays[0] ?? '' : d.playedOn);
     setHandicap(d.handicap);
     setGross(d.gross);
     setWg(d.winterGreen);
     setDirty(true);
     setDraftOffer(null);
-  }, []);
+  }, [closedDates, sundays]);
 
   // Initialise once config and the last handicap are available.
   useEffect(() => {
@@ -452,22 +463,38 @@ export default function EnterRoundScreen() {
             </TouchableOpacity>
           </View>
           <ScrollView style={{ maxHeight: 420 }}>
-            {sundays.map((d) => (
-              <TouchableOpacity
-                key={d}
-                style={[styles.sheetRow, d === playedOn && styles.sheetRowActive]}
-                onPress={() => {
-                  setPlayedOn(d);
-                  setDirty(true);
-                  setPickerOpen(false);
-                  tick();
-                }}
-              >
-                <Text style={[styles.sheetRowText, d === playedOn && { color: Colors.gold }]}>{formatRoundDate(d)}</Text>
-                {d === today ? <Text style={styles.todayTag}>Today</Text> : null}
-                {d === playedOn ? <Check size={20} color={Colors.gold} /> : null}
-              </TouchableOpacity>
-            ))}
+            {allSundays.map((d) => {
+              const closed = closedDates.has(d);
+              return (
+                <TouchableOpacity
+                  key={d}
+                  disabled={closed}
+                  style={[styles.sheetRow, d === playedOn && styles.sheetRowActive, closed && styles.sheetRowClosed]}
+                  onPress={() => {
+                    setPlayedOn(d);
+                    setDirty(true);
+                    setPickerOpen(false);
+                    tick();
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.sheetRowText,
+                      d === playedOn && { color: Colors.gold },
+                      closed && { color: Colors.textMuted },
+                    ]}
+                  >
+                    {formatRoundDate(d)}
+                  </Text>
+                  {closed ? (
+                    <Text style={styles.closedTag}>Course closed</Text>
+                  ) : d === today ? (
+                    <Text style={styles.todayTag}>Today</Text>
+                  ) : null}
+                  {!closed && d === playedOn ? <Check size={20} color={Colors.gold} /> : null}
+                </TouchableOpacity>
+              );
+            })}
           </ScrollView>
         </View>
       </Modal>
@@ -802,6 +829,8 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   sheetRowActive: { backgroundColor: 'rgba(201,165,78,0.12)' },
+  sheetRowClosed: { opacity: 0.55 },
   sheetRowText: { flex: 1, color: Colors.white, fontSize: 18, fontWeight: '600' },
   todayTag: { color: Colors.gold, fontSize: 13, fontWeight: '800' },
+  closedTag: { color: Colors.textMuted, fontSize: 13, fontWeight: '700' },
 });

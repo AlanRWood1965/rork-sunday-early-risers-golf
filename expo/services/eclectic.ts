@@ -12,6 +12,8 @@ export interface EclecticSettings {
   season_start: string;
   season_end: string;
   allowance_pct: number;
+  /** Sundays the course is closed, as YYYY-MM-DD strings. */
+  closed_dates: string[];
 }
 
 export interface EclecticConfig {
@@ -160,13 +162,20 @@ export const voidRound = (roundId: string, reason: string) =>
 // (or the "Enter a round" button) on the leaderboard.
 
 export async function fetchEclecticSettings(): Promise<EclecticSettings> {
-  const { data, error } = await supabase
+  // closed_dates is read alongside the other settings. If the column has not
+  // been added to the table yet, fall back to the original select so the rest
+  // of the settings keep loading exactly as before.
+  let res = await supabase
     .from('eclectic_settings')
-    .select('season_start, season_end, allowance_pct')
+    .select('season_start, season_end, allowance_pct, closed_dates')
     .limit(1);
+  if (res.error && /closed_dates/.test(res.error.message ?? '')) {
+    res = (await supabase.from('eclectic_settings').select('season_start, season_end, allowance_pct').limit(1)) as unknown as typeof res;
+  }
+  const { data, error } = res;
   if (error) fail(error);
   const row = (data ?? [])[0] as
-    | { season_start: string; season_end: string; allowance_pct: number }
+    | { season_start: string; season_end: string; allowance_pct: number; closed_dates?: unknown }
     | undefined;
   if (!row) {
     throw new EclecticError('eclectic_settings returned no rows. Add the season row in Supabase.');
@@ -178,10 +187,14 @@ export async function fetchEclecticSettings(): Promise<EclecticSettings> {
       `eclectic_settings dates are not YYYY-MM-DD (season_start=${String(row.season_start)}, season_end=${String(row.season_end)}).`
     );
   }
+  const closedDates = Array.isArray(row.closed_dates)
+    ? [...new Set(row.closed_dates.map((d) => toDateOnly(String(d))).filter((d): d is string => d !== null))]
+    : [];
   return {
     season_start: seasonStart,
     season_end: seasonEnd,
     allowance_pct: normaliseAllowance(row.allowance_pct),
+    closed_dates: closedDates,
   };
 }
 
